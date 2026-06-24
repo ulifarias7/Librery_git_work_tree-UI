@@ -69,6 +69,31 @@ flowchart TD
 
 ---
 
+## Glosario rápido — librerías y herramientas
+
+Referencia de **qué hace cada cosa** antes de instalarla o ejecutarla.
+
+| Nombre | Tipo | Qué hace |
+|---|---|---|
+| **Node.js** | Runtime | Ejecuta JavaScript/TypeScript fuera del navegador. Sin Node no puedes compilar ni correr el proyecto. |
+| **pnpm** | Gestor de paquetes | Descarga librerías de npm y las organiza. En monorepos enlaza packages locales entre sí (`workspace:*`). Más rápido y eficiente en disco que npm. |
+| **Git for Windows** | CLI de Git | El programa `git` real (commit, branch, merge…). `simple-git` no reemplaza Git: solo llama a este ejecutable por detrás. |
+| **typescript** | Dev dependency | Compila `.ts` → `.js` y genera tipos (`.d.ts`). Te da autocompletado y detecta errores antes de ejecutar. |
+| **@types/node** | Dev dependency | Tipos TypeScript para APIs de Node (`fs`, `path`, `process`…). Sin esto, TS no entiende funciones del sistema. |
+| **simple-git** | Dependency | Wrapper de Node sobre el CLI de Git. Traduce `git.status()`, `git.commit()` etc. a comandos reales. Evita parsear texto manualmente en muchos casos. |
+| **vitest** | Dev dependency | Framework de tests (similar a Jest). Corre pruebas rápidas sobre `GitService` sin abrir la UI. |
+| **tsx** | Dev dependency (opcional) | Ejecuta archivos `.ts` directamente sin compilar primero. Útil para scripts de smoke test. |
+| **react** | Dependency / peer | Librería UI: componentes, estado, re-render. Base de toda la interfaz visual. |
+| **react-dom** | Dependency / peer | Conecta React al DOM del navegador (`render`). React solo define componentes; react-dom los pinta en pantalla. |
+| **@types/react** | Dev dependency | Tipos TS para React (`FC`, props, hooks…). |
+| **@types/react-dom** | Dev dependency | Tipos TS para react-dom. |
+| **@gitgraph/react** | Dependency | Componente React que dibuja el árbol de commits/ramas (líneas, nodos, merges). Evita construir el grafo SVG a mano. |
+| **vite** | Dev dependency | Servidor de desarrollo + bundler. Arranca la app en el navegador con hot reload (recarga al guardar). |
+| **@vitejs/plugin-react** | Dev dependency | Plugin de Vite para JSX/TSX y Fast Refresh de React. |
+| **workspace:\*** | Convención pnpm | Enlaza un package del monorepo con otro localmente, sin publicar en npm. Ej: `@librery/git-ui-react` usa `@librery/git-core` de `packages/git-core`. |
+
+---
+
 ## Paso 0 — Prerequisitos
 
 **Objetivo:** Entorno listo antes de escribir código.
@@ -92,6 +117,28 @@ git checkout -b feature/test
 git commit -am "feature commit"
 git checkout main
 ```
+
+**Qué hace cada comando del repo de prueba:**
+
+| Comando | Qué hace |
+|---|---|
+| `mkdir test-repo && cd test-repo` | Crea carpeta nueva y entra en ella. Será el repo donde pruebas `GitService`. |
+| `git init` | Inicializa un repositorio Git vacío (crea carpeta `.git`). |
+| `echo "hello" > file.txt` | Crea un archivo de texto para tener algo que trackear. |
+| `git add .` | Marca todos los archivos nuevos/modificados para el próximo commit (staging). |
+| `git commit -m "initial"` | Guarda una snapshot permanente del estado actual en el historial. |
+| `echo "change" >> file.txt` | Modifica el archivo (generará estado "modified" al probar). |
+| `git checkout -b feature/test` | Crea rama `feature/test` y cambia a ella en un solo paso. |
+| `git commit -am "feature commit"` | Stage automático de archivos ya trackeados + commit (`-a`) con mensaje (`-m`). |
+| `git checkout main` | Vuelve a la rama principal (puede ser `master` según tu Git). |
+
+**Comandos de verificación del entorno:**
+
+| Comando | Qué hace |
+|---|---|
+| `node -v` | Muestra versión de Node. Debe ser 20 o superior. |
+| `pnpm -v` | Muestra versión de pnpm. Confirma que el gestor de paquetes está instalado. |
+| `git --version` | Muestra versión de Git. Confirma que `simple-git` podrá invocar el CLI. |
 
 **Entregable:** comandos anteriores funcionan sin error.
 
@@ -139,6 +186,16 @@ Librery_git_work_tree/
 }
 ```
 
+**Qué hace cada script y dependencia del `package.json` raíz:**
+
+| Entrada | Qué hace |
+|---|---|
+| `"build": "pnpm -r run build"` | `-r` = recursive. Ejecuta `build` en **todos** los packages del monorepo. |
+| `"dev": "pnpm --filter playground dev"` | Solo arranca el script `dev` del package llamado `playground` (cuando exista en Paso 8). |
+| `"test": "pnpm -r run test"` | Ejecuta tests en todos los packages que tengan script `test`. |
+| `typescript` | Compilador TS compartido por todo el monorepo. |
+| `@types/node` | Tipos para Node en packages que usen APIs del sistema (rutas, procesos). |
+
 ### Archivo `pnpm-workspace.yaml`
 
 ```yaml
@@ -146,6 +203,8 @@ packages:
   - "packages/*"
   - "apps/*"
 ```
+
+**Qué hace:** Le dice a pnpm qué carpetas son packages del monorepo. Todo lo que esté en `packages/` o `apps/` se trata como proyecto independiente pero enlazado al resto.
 
 ### Archivo `tsconfig.base.json`
 
@@ -165,6 +224,16 @@ packages:
 }
 ```
 
+**Qué hace cada opción relevante:**
+
+| Opción | Qué hace |
+|---|---|
+| `target: ES2022` | JavaScript generado compatible con Node/modern browsers recientes. |
+| `module: NodeNext` | Usa módulos ESM nativos de Node (`import`/`export`). |
+| `strict: true` | Modo estricto TS: más errores en compile-time, menos bugs en runtime. |
+| `declaration: true` | Genera `.d.ts` para que otros packages importen tipos de tu librería. |
+| `outDir` / `rootDir` | (en packages hijos) De dónde lee TS y dónde escribe el JS compilado (`dist/`). |
+
 ### Archivo `.gitignore`
 
 ```
@@ -174,6 +243,8 @@ dist/
 .env
 .DS_Store
 ```
+
+**Qué hace:** Archivos/carpetas que Git **no** debe versionar. `node_modules/` y `dist/` se regeneran con `pnpm install` y `pnpm build`.
 
 ### Package `packages/git-core/package.json`
 
@@ -195,6 +266,13 @@ dist/
   }
 }
 ```
+
+**Qué hace cada script de git-core:**
+
+| Script | Qué hace |
+|---|---|
+| `"build": "tsc"` | Invoca el compilador TypeScript: lee `src/` y escribe JavaScript + `.d.ts` en `dist/`. |
+| `"test": "vitest run"` | Ejecuta todos los tests una vez y termina (no queda en modo watch). |
 
 ### Package `packages/git-core/tsconfig.json`
 
@@ -226,6 +304,17 @@ git add .
 git commit -m "chore: init monorepo with pnpm workspaces"
 ```
 
+**Qué hace cada comando:**
+
+| Comando | Qué hace |
+|---|---|
+| `cd Librery_git_work_tree` | Entra en la carpeta raíz del proyecto. |
+| `pnpm install` | Lee todos los `package.json`, descarga dependencias a `node_modules/` y enlaza workspaces locales. |
+| `pnpm build` | Compila TypeScript de todos los packages → genera carpetas `dist/`. |
+| `git init` | Convierte esta carpeta en repo Git (para versionar **tu librería**, distinto del repo de prueba del Paso 0). |
+| `git add .` | Prepara todos los archivos nuevos para el primer commit. |
+| `git commit -m "..."` | Guarda el estado inicial del monorepo en el historial. |
+
 **Verificación:** `pnpm build` termina sin errores.
 
 **Entregable:** monorepo inicializado + primer commit del proyecto.
@@ -242,6 +331,18 @@ git commit -m "chore: init monorepo with pnpm workspaces"
 pnpm add simple-git --filter @librery/git-core
 pnpm add -D vitest --filter @librery/git-core
 ```
+
+**Qué hace cada comando:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm add simple-git --filter @librery/git-core` | Instala `simple-git` **solo** en el package `@librery/git-core` y lo añade a su `dependencies`. Será el motor que ejecuta Git por detrás. |
+| `pnpm add -D vitest --filter @librery/git-core` | `-D` = devDependency. Instala Vitest solo en git-core para escribir tests unitarios (no va al producto final). |
+| `--filter @librery/git-core` | Limita la operación a ese package del monorepo; no instala en playground ni en git-ui-react. |
+
+**Qué hace `simple-git` en tu código:** expone métodos como `git.status()`, `git.log()`, `git.commit()` que internamente ejecutan `git status`, `git log`, etc. en la carpeta `repoPath`.
+
+**Qué hace `vitest`:** corre archivos `*.test.ts` para validar que `GitService` devuelve lo esperado sin abrir el navegador.
 
 ### Archivos a crear
 
@@ -374,6 +475,13 @@ pnpm build
 node -e "import('@librery/git-core').then(m => console.log(m.GIT_CORE_VERSION))"
 ```
 
+**Qué hace cada comando de verificación:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm build` | Compila git-core; si hay errores de tipos en `GitService.ts`, falla aquí. |
+| `node -e "import(...)"` | Ejecuta JS en una línea: importa tu package compilado y imprime la versión. Confirma que el export funciona. |
+
 **Commit sugerido:** `feat(git-core): add types and GitService skeleton`
 
 ---
@@ -493,8 +601,26 @@ function parseRefs(refs: string): string[] {
 **Script de smoke test opcional:** `packages/git-core/scripts/smoke-test.ts`
 
 ```bash
+pnpm add -D tsx --filter @librery/git-core
 pnpm tsx packages/git-core/scripts/smoke-test.ts C:/ruta/test-repo
 ```
+
+**Qué hace cada comando:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm add -D tsx` | Instala `tsx`: ejecuta `.ts` directo sin paso de build previo. Ideal para scripts de prueba rápida. |
+| `pnpm tsx ... smoke-test.ts C:/ruta/test-repo` | Corre el script pasándole la ruta del repo de prueba. El script debe instanciar `GitService` y llamar métodos de lectura. |
+
+**Qué hace cada método GitService (solo lectura) — equivalente CLI:**
+
+| Método | Comando Git equivalente |
+|---|---|
+| `isRepo()` | Comprueba si existe `.git` en la carpeta. |
+| `getCurrentBranch()` | `git branch --show-current` |
+| `listBranches()` | `git branch` (lista ramas locales) |
+| `getWorkingTree()` | `git status` (archivos modified/staged/untracked) |
+| `getCommitGraph()` | `git log --all` (historial de commits para el grafo) |
 
 **Commits sugeridos (uno por método):**
 
@@ -606,6 +732,17 @@ async merge(sourceBranch: string): Promise<MergeResult> {
 | `checkout` | Cambiar a otra rama | getCurrentBranch actualizado |
 | `merge` | Merge rama sin conflictos | Historial unificado |
 
+**Qué hace cada método GitService (escritura) — equivalente CLI:**
+
+| Método | Comando Git equivalente |
+|---|---|
+| `stage(files)` | `git add <archivo>` — mete archivos en staging (preparados para commit). |
+| `unstage(files)` | `git restore --staged <archivo>` — saca del staging sin borrar cambios en disco. |
+| `commit(message)` | `git commit -m "mensaje"` — crea commit con lo que está en staging. |
+| `createBranch(name, fromRef)` | `git branch <nombre> <commit>` — crea rama apuntando a un commit. |
+| `checkout(ref)` | `git checkout <rama>` o `git switch <rama>` — cambia rama activa. |
+| `merge(sourceBranch)` | `git merge <rama>` — fusiona otra rama en la actual. |
+
 **Entregable:** motor Git completo para MVP.
 
 ---
@@ -632,6 +769,8 @@ packages/git-ui-react/
 ```bash
 mkdir -p packages/git-ui-react/src/hooks
 ```
+
+**Qué hace:** Crea la estructura de carpetas del package UI. En Windows PowerShell puedes usar `mkdir packages\git-ui-react\src\hooks -Force` si `-p` no funciona.
 
 ### `packages/git-ui-react/package.json`
 
@@ -660,6 +799,22 @@ mkdir -p packages/git-ui-react/src/hooks
 pnpm add react react-dom --filter @librery/git-ui-react
 pnpm add -D @types/react @types/react-dom --filter @librery/git-ui-react
 ```
+
+**Qué hace cada comando:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm add react react-dom` | Instala React y react-dom como dependencias de producción del package UI. |
+| `pnpm add -D @types/react @types/react-dom` | Tipos TS para JSX, hooks y DOM; solo desarrollo, no se publican al usuario final. |
+| `"@librery/git-core": "workspace:*"` | (en package.json) Enlaza git-core **local** del monorepo; cambios en git-core se ven al instante sin publicar en npm. |
+
+**Qué hace cada archivo React:**
+
+| Archivo | Qué hace |
+|---|---|
+| `GitProvider.tsx` | Crea una instancia de `GitService` para una ruta de repo y la comparte a todos los componentes hijos vía Context. |
+| `useGit.ts` | Hook para acceder a `service`, `refresh()` y `refreshKey` desde cualquier componente hijo. |
+| `refresh()` | Fuerza re-fetch de datos Git tras una acción (commit, checkout…) para actualizar la UI. |
 
 ### `GitProvider.tsx`
 
@@ -733,6 +888,15 @@ click archivo → service.stage/unstage → refresh()
 click Commit → service.commit(message) → refresh()
 ```
 
+**Qué hace cada parte del flujo:**
+
+| Paso | Qué hace |
+|---|---|
+| `useEffect` + `getWorkingTree()` | Al montar el componente (o al cambiar `refreshKey`), pide a Git la lista actual de archivos modificados/staged/untracked. |
+| Click en archivo → `stage`/`unstage` | Un clic mueve el archivo entre "modificado" y "en stage" sin escribir `git add` en terminal. |
+| `refresh()` | Tras cada acción, incrementa `refreshKey` para que React vuelva a leer el estado Git y repinte las listas. |
+| Click Commit → `commit(message)` | Crea el commit con lo staged y limpia el área de staging si todo fue commiteado. |
+
 ### Exportar en `index.ts`
 
 ```typescript
@@ -762,6 +926,13 @@ Crear un script o mini-app que monte `<GitProvider repoPath="..."><FileTracker /
 ```bash
 pnpm add @gitgraph/react --filter @librery/git-ui-react
 ```
+
+**Qué hace:**
+
+| Comando / librería | Qué hace |
+|---|---|
+| `pnpm add @gitgraph/react` | Instala componentes React que dibujan el árbol visual de commits (líneas, merges, etiquetas de rama). Tú le pasas datos de `getCommitGraph()` y él renderiza el SVG/Canvas. |
+| `@gitgraph/react` | No ejecuta Git; solo **visualiza**. La lógica sigue en `GitService`. |
 
 ### Archivos
 
@@ -817,6 +988,13 @@ apps/playground/
 pnpm create vite apps/playground --template react-ts
 ```
 
+**Qué hace:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm create vite apps/playground --template react-ts` | Genera una app React+TypeScript con Vite en `apps/playground/`: `index.html`, `vite.config`, componentes base. Es la **demo** para probar tu librería en el navegador. |
+| `--template react-ts` | Usa plantilla con React y TypeScript ya configurados. |
+
 Ajustar `package.json` del playground:
 
 ```json
@@ -851,6 +1029,16 @@ Ajustar `package.json` del playground:
 pnpm install
 pnpm dev
 ```
+
+**Qué hace cada comando:**
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm install` | Reinstala/enlaza dependencias tras añadir playground y `workspace:*` a git-core y git-ui-react. |
+| `pnpm dev` | (desde raíz, script `"dev": "pnpm --filter playground dev"`) Arranca Vite: servidor local con hot reload. |
+| `pnpm --filter playground dev` | Equivalente directo: solo levanta la app demo. |
+
+**Qué hace Vite al arrancar:** sirve la app en `http://localhost:5173`, recompila al guardar archivos, permite probar BranchGraph + FileTracker en el navegador.
 
 Abrir `http://localhost:5173`, pegar ruta del repo de prueba, probar flujo mouse-only.
 
@@ -890,16 +1078,22 @@ Abrir `http://localhost:5173`, pegar ruta del repo de prueba, probar flujo mouse
 
 ---
 
-## Tabla de dependencias — cuándo instalar
+## Tabla de dependencias — cuándo instalar y qué hace
 
-| Package | Paso | Destino |
-|---|---|---|
-| `typescript`, `@types/node` | 1 | raíz |
-| `simple-git` | 2 | `@librery/git-core` |
-| `vitest` | 2–3 | `@librery/git-core` |
-| `react`, `react-dom`, `@types/react` | 5 | `@librery/git-ui-react` |
-| `@gitgraph/react` | 7 | `@librery/git-ui-react` |
-| `vite`, `@vitejs/plugin-react` | 8 | `playground` |
+| Package | Paso | Destino | Qué hace |
+|---|---|---|---|
+| `typescript` | 1 | raíz | Compila TS → JS en todo el monorepo. |
+| `@types/node` | 1 | raíz | Tipos para APIs de Node (rutas, fs, process). |
+| `simple-git` | 2 | `@librery/git-core` | Ejecuta comandos Git desde Node; base del `GitService`. |
+| `vitest` | 2–3 | `@librery/git-core` | Tests automatizados del motor Git. |
+| `tsx` | 3 (opcional) | `@librery/git-core` | Ejecuta scripts `.ts` de smoke test sin build previo. |
+| `react` | 5 | `@librery/git-ui-react` | Librería de componentes UI. |
+| `react-dom` | 5 | `@librery/git-ui-react` | Renderiza React en el navegador. |
+| `@types/react` | 5 | `@librery/git-ui-react` | Tipos TS para React. |
+| `@types/react-dom` | 5 | `@librery/git-ui-react` | Tipos TS para react-dom. |
+| `@gitgraph/react` | 7 | `@librery/git-ui-react` | Dibuja el árbol visual de commits/ramas. |
+| `vite` | 8 | `playground` | Servidor dev + bundler para la demo. |
+| `@vitejs/plugin-react` | 8 | `playground` | Soporte React/TSX y Fast Refresh en Vite. |
 
 ---
 

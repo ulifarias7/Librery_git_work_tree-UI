@@ -1,0 +1,13 @@
+{
+    "name": "librery-git-work-tree",
+    "private": true,
+    "scripts": {
+      "build": "pnpm -r run build",
+      "dev": "pnpm --filter playground dev",
+      "test": "pnpm -r run test"
+    },
+    "devDependencies": {
+      "typescript": "^5.4.0",
+      "@types/node": "^20.0.0"
+    }
+  }
