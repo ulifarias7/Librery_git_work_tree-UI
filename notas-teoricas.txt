@@ -1,0 +1,87 @@
+paso 1:
+para esta libreria vamos a usar esto paquetes :
+
+simple-git y @gitgraph/react son paquetes npm.
+Los instalas con pnpm add; no hace falta fork. 
+Solo harías fork si quisieras modificar el código fuente de esas librerías.
+
+Glosario rápido — librerías y herramientas(instalaciones)
+
+node.js => runtime => ejecuta JavaScript/TypeScript fuera del navegador
+pnpm => gestor de paquetes => descarga librerias de npm y las organiza algo muy buenoq ue tiene esto es que en monorepos enlaza packages locales entre si con el Workspace
+Git for Windows => CLI de git => el programa git real (commit, branch , merge) simple-git no remaplaza solo llama a este ejecutable por detra para simular comandos de terminal
+typescript => dev dependency => compila.ts => .js y genera tipos(.d.ts) te da el autocompletado y destecta errores antes de ejecutar(no de tipado)
+@types/node => dev dependency => Tipos TypeScript para APIs de Node (fs, path, process…). Sin esto, TS no entiende funciones del sistema.
+simple-git =>  dev Dependency  => Wrapper de Node sobre el CLI de Git. Traduce git.status(), git.commit() etc. a comandos reales. Evita parsear texto manualmente en muchos casos.
+vitest => dev Dependency => Framework de tests (similar a Jest). Corre pruebas rápidas sobre GitService sin abrir la UI.
+tsx => dev dependency =>  Ejecuta archivos .ts directamente sin compilar primero. Útil para scripts de smoke test.(esto para react)
+react => Dependency / peer => Librería UI: componentes, estado, re-render. Base de toda la interfaz visual.
+react-dom => Dependency / peer => Conecta React al DOM del navegador (render). React solo define componentes; react-dom los pinta en pantalla.
+@types/react => Dev dependency => Tipos TS para React (FC, props, hooks…).
+@types/react-dom => Dev dependency => Tipos TS para react-dom.
+@gitgraph/react => Dependency => Componente React que dibuja el árbol de commits/ramas (líneas, nodos, merges). Evita construir el grafo SVG a mano.
+vite => Dev dependency =>  servidor de desarrollo + bundler. Arranca la app en el navegador con hot reload (recarga al guardar).
+@vitejs/plugin-react => Dev dependency => Plugin de Vite para JSX/TSX y Fast Refresh de React.
+workspace: => Convención pnpm => Enlaza un package del monorepo con otro localmente, sin publicar en npm. Ej: @librery/git-ui-react usa @librery/git-core de packages/git-core.
+
+cosas a tener antes de desarrollar
+node.js
+pnpm (para monorepo + dependencia)
+git
+repo
+
+chance tracker (archivos en trackeados dentro de .git)
+
+archivos que hacen :
+-package.json : tiene la configuracion del proyecto , nombre , version , comandos de ejecucion, dependencias
+-pnpm-workspace.yaml : Le dice a pnpm qué carpetas son packages del monorepo.
+ Todo lo que esté en packages/ o apps/ se trata como proyecto independiente pero enlazado al resto.
+-tsconfig.base.json : es como una configuracion que se le hace al lenguaje para que el JavaScript generado compatible con Node/modern browsers recientes. 
+y esta comunincandose con los demas tsConfig.json
+-packages/git-core/src/index.ts (placeholder) : 
+
+
+paso 2:
+
+definir estructura y contratos de acciones
+
+-pnpm add simple-git --filter @librery/git-core
+Instala simple-git solo en el package @librery/git-core y lo añade a su dependencies. Será el motor que ejecuta Git por detrás.
+-pnpm add -D vitest --filter @librery/git-core
+-D = devDependency. Instala Vitest solo en git-core para escribir tests unitarios (no va al producto final).
+
+Qué hace simple-git en tu código: expone métodos como git.status(), 
+git.log(), git.commit() que internamente ejecutan git status, git log, etc.
+en la carpeta repoPath.
+
+en types.ts vamos a definir los modelos que se necesitan para cada 
+operacion por ejemplo para crear rama 
+
+export interface Branch {
+  name: string;
+  current: boolean;
+  commit: string;
+}
+
+y tambien estados de archivos (el mas piola es el de trackeo , es si pertenece en el .git)
+export type FileStatus =
+  | "modified"
+  | "added"
+  | "deleted"
+  | "untracked"
+  | "staged"
+  | "renamed";
+
+Contenido GitService.ts (esqueleto)
+este archivo es para toda la logica de comandos de git , siempre se pueden ir agregando 
+pero es para estrcuturar por ahora
+
+por ejemplo este que es para ver el repo que se esta trabajadno
+  async isRepo(): Promise<boolean> {
+    return this.git.checkIsRepo();
+  }
+
+verificacion:
+-pnpm build => compila git-core; si hay errores de tipos en git-services falla 
+-node -e "import('@librery/git-core').then(m => console.log(m.GIT_CORE_VERSION))" => importa su package compilado y imprime version
+
