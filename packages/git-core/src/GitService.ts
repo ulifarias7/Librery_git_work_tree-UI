@@ -110,7 +110,7 @@ export class GitService implements IGitService {
       });
   }
 
-
+//comentario de que hace esta funcion
   async stage(files: string[]): Promise<void> {
     files.forEach(validateFilePath);
     await this.git.add(files);
