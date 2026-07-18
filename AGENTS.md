@@ -25,16 +25,17 @@ Monorepo TypeScript con una **UI React para Git operable con mouse**: grafo de c
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 0 | Prerequisitos (Node, pnpm, Git, repo de prueba) | Pendiente |
-| 1 | Monorepo scaffold | **Parcial** — raíz + `git-core` placeholder |
-| 2 | Tipos + esqueleto `GitService` + `simple-git` | Pendiente |
-| 3 | GitService lectura | Pendiente |
-| 4 | GitService escritura | Pendiente |
-| 5 | `git-ui-react` base (`GitProvider`, `useGit`) | Pendiente |
-| 6 | `FileTracker` | Pendiente |
-| 7 | `BranchGraph` + `ContextMenu` | Pendiente |
-| 8 | Playground (Vite) | Pendiente |
+| 0 | Prerequisitos (Node, pnpm, Git, repo de prueba) | Hecho |
+| 1 | Monorepo scaffold | Hecho |
+| 2 | Tipos + esqueleto `GitService` + `simple-git` | Hecho |
+| 3 | GitService lectura | Hecho |
+| 4 | GitService escritura | Hecho (falta smoke test manual) |
+| 5 | `git-ui-react` base (`GitProvider`, `useGit`) | Hecho |
+| 6 | `FileTracker` | Hecho |
+| 7 | `BranchGraph` + `ContextMenu` | **Hecho** |
+| 8 | Playground (Vite) | Hecho |
 | 9 | Fase 2 (conflictos, diff, remoto) | Pendiente |
+| 10 | Worktrees / agentes IA | Pendiente |
 
 **Lo que ya existe:**
 
@@ -44,10 +45,16 @@ Librery_git_work_tree/
 ├── pnpm-workspace.yaml
 ├── tsconfig.base.json
 ├── .gitignore
-└── packages/git-core/
-    ├── package.json
-    ├── tsconfig.json
-    └── src/index.ts          # placeholder GIT_CORE_VERSION
+├── packages/git-core/
+│   └── src/… GitService (lectura + escritura)
+├── packages/git-ui-react/
+│   └── src/… GitProvider, useGit, FileTracker, BranchGraph, ContextMenu
+└── apps/playground/
+    ├── vite.config.ts          # API /api/git (Node + GitService)
+    └── src/
+        ├── App.tsx
+        ├── ApiGitService.ts    # cliente HTTP para el browser
+        └── main.tsx
 ```
 
 **Estructura objetivo:**

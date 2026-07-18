@@ -11,12 +11,14 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check-repo": "pnpm --filter @librery/git-core exec tsx scripts/check-is-repo.ts"
   },
   "dependencies": {
     "simple-git": "^3.36.0"
   },
   "devDependencies": {
+    "tsx": "^4.22.4",
     "vitest": "^4.1.9"
   }
 }

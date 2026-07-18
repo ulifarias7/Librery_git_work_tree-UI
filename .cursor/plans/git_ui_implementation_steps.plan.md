@@ -32,6 +32,9 @@ todos:
   - id: paso-9-fase-2
     content: "Paso 9 (fase 2): conflictos de merge, diff, fetch/pull/push, paginación del grafo"
     status: pending
+  - id: paso-10-worktrees-agentes
+    content: "Paso 10 (fase 3): Git worktrees — ramas paralelas para agentes IA (front/back), UI y merge"
+    status: pending
 isProject: true
 ---
 
@@ -63,8 +66,9 @@ flowchart TD
   S7[Paso7_BranchGraph]
   S8[Paso8_Playground]
   S9[Paso9_Merge_y_conflictos]
+  S10[Paso10_Worktrees_AgentesIA]
 
-  S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9
+  S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9 --> S10
 ```
 
 ---
@@ -1059,6 +1063,351 @@ Abrir `http://localhost:5173`, pegar ruta del repo de prueba, probar flujo mouse
 | 9.5 | Paginación del grafo (`loadMore`, `-n 200`) | Baja |
 | 9.6 | Confirmación doble en operaciones destructivas | Media |
 
+**Prerequisito recomendado:** Paso 8 (MVP) completo. Paso 9.1–9.2 (merge + conflictos) muy recomendado antes del Paso 10.
+
+---
+
+## Paso 10 — Worktrees y ramas paralelas (agentes IA)
+
+**Objetivo:** Permitir trabajar en **varias ramas a la vez**, cada una en su **carpeta (worktree)**, ideal para flujos con agentes de IA (ej. uno en front, otro en back) y unir el trabajo al final desde la interfaz.
+
+### Concepto
+
+Un **git worktree** es una segunda (o tercera…) carpeta de trabajo enlazada al **mismo** `.git`. Cada worktree puede tener una **rama distinta** checked out sin hacer `checkout` constante en una sola carpeta.
+
+```mermaid
+flowchart LR
+  subgraph repo [Mismo repositorio .git]
+    Main[main]
+    Front[feature/front]
+    Back[feature/back]
+  end
+  subgraph carpetas [Carpetas en disco]
+    W0[proyecto/]
+    W1[proyecto-front/]
+    W2[proyecto-back/]
+  end
+  subgraph agentes [Agentes IA]
+    A0[Usuario o integracion]
+    A1[Agente front]
+    A2[Agente back]
+  end
+  W0 --> Main
+  W1 --> Front
+  W2 --> Back
+  A0 --> W0
+  A1 --> W1
+  A2 --> W2
+  Front --> Merge[merge a main]
+  Back --> Merge
+```
+
+**Por qué encaja con esta librería:** `GitService` ya recibe `repoPath`. Cada worktree = un `repoPath` distinto → misma API, distinta instancia.
+
+| Comando Git manual | Qué hace |
+|---|---|
+| `git worktree add ../proyecto-front -b feature/front` | Crea carpeta nueva + rama nueva |
+| `git worktree add ../proyecto-back -b feature/back` | Segundo worktree en paralelo |
+| `git worktree list` | Lista worktrees activos, rama y ruta |
+| `git worktree remove ../proyecto-front` | Elimina worktree (carpeta debe estar limpia) |
+
+---
+
+### 10.1 — Tipos en `types.ts`
+
+Agregar en `packages/git-core/src/types.ts`:
+
+```typescript
+export interface Worktree {
+  path: string;       // ruta absoluta de la carpeta del worktree
+  branch: string;     // rama checked out ahí (o "detached" + commit)
+  commit: string;     // HEAD actual (hash corto)
+  isMain: boolean;    // true si es el worktree principal del repo
+}
+```
+
+**Qué hace:** Modelo de datos para listar worktrees en UI y scripts.
+
+---
+
+### 10.2 — GitService: métodos worktree
+
+Implementar **uno por commit**, igual que Pasos 3–4.
+
+#### `listWorktrees(): Promise<Worktree[]>`
+
+**Git por detrás:** `git worktree list --porcelain`
+
+**Lógica:**
+
+1. Ejecutar `this.git.raw(['worktree', 'list', '--porcelain'])`
+2. Parsear bloques `worktree` / `branch` / `HEAD` del output
+3. Mapear a `Worktree[]`
+4. Marcar `isMain: true` en el que coincide con `this.repoPath` (normalizado)
+
+**Verificar:**
+
+```bash
+git worktree list
+```
+
+Debe coincidir con lo que devuelve el método.
+
+#### `addWorktree(path, branch, options?): Promise<void>`
+
+**Git por detrás:**
+
+- Rama nueva: `git worktree add <path> -b <branch>`
+- Rama existente: `git worktree add <path> <branch>`
+
+**Lógica:**
+
+1. Validar `path` (no `..`, carpeta padre debe existir)
+2. Validar nombre de rama (`validateBranchName`)
+3. Si `createBranch: true` → `-b branch`
+4. Ejecutar `this.git.raw([...])`
+
+**Parámetros sugeridos:**
+
+```typescript
+async addWorktree(
+  worktreePath: string,
+  branch: string,
+  options?: { createBranch?: boolean; baseRef?: string }
+): Promise<void>
+```
+
+#### `removeWorktree(worktreePath: string, force?: boolean): Promise<void>`
+
+**Git por detrás:** `git worktree remove <path>` o `--force` si hay cambios.
+
+**Lógica:**
+
+1. Validar que no sea el worktree principal (o pedir confirmación en UI)
+2. `this.git.raw(['worktree', 'remove', worktreePath, ...(force ? ['--force'] : [])])`
+
+**Commit sugerido:** `feat(git-core): add worktree list, add and remove`
+
+---
+
+### 10.3 — Script de prueba: flujo agente front + back
+
+Crear `packages/git-core/scripts/test-worktrees-agents.ts`:
+
+```typescript
+import { basename, dirname, join } from "node:path";
+import { GitService } from "../src/GitService.js";
+
+const mainRepo = process.argv[2];
+if (!mainRepo) {
+  console.error("Uso: pnpm tsx scripts/test-worktrees-agents.ts <RUTA_REPO>");
+  process.exit(1);
+}
+
+const parent = dirname(mainRepo);
+const repoName = basename(mainRepo);
+const frontPath = join(parent, `${repoName}-front`);
+const backPath = join(parent, `${repoName}-back`);
+
+async function main() {
+  const git = new GitService(mainRepo);
+
+  // 1. Crear worktrees para agentes
+  await git.addWorktree(frontPath, "agent/front", { createBranch: true });
+  await git.addWorktree(backPath, "agent/back", { createBranch: true });
+
+  // 2. Listar
+  console.log("Worktrees:", await git.listWorktrees());
+
+  // 3. Simular trabajo de cada agente (instancias separadas)
+  const frontGit = new GitService(frontPath);
+  const backGit = new GitService(backPath);
+
+  console.log("Front rama:", await frontGit.getCurrentBranch()); // agent/front
+  console.log("Back rama:", await backGit.getCurrentBranch());   // agent/back
+
+  // 4. Merge a main desde repo principal (descomentar al probar)
+  // await git.checkout("main");
+  // await git.merge("agent/front");
+  // await git.merge("agent/back");
+
+  // 5. Limpiar (descomentar al final)
+  // await git.removeWorktree(frontPath);
+  // await git.removeWorktree(backPath);
+}
+
+main();
+```
+
+**Qué hace cada parte:**
+
+| Paso | Simula |
+|---|---|
+| `addWorktree` × 2 | Usuario crea espacios para agente front y back |
+| `new GitService(frontPath)` | Agente IA abre su carpeta y trabaja solo ahí |
+| `getCurrentBranch` | Cada agente ve su rama sin interferir |
+| `merge` | Unir trabajo en `main` desde la UI o script |
+
+**Correr:**
+
+```bash
+pnpm --filter @librery/git-core exec tsx scripts/test-worktrees-agents.ts C:/ruta/repo-prueba
+```
+
+**Verificación manual en terminal:**
+
+```bash
+git worktree list
+git -C C:/ruta/repo-front branch --show-current
+git -C C:/ruta/repo-back branch --show-current
+```
+
+---
+
+### 10.4 — UI: `WorktreePanel` (git-ui-react)
+
+**Objetivo:** Ver y gestionar worktrees desde la interfaz.
+
+**Componente:** `packages/git-ui-react/src/WorktreePanel.tsx`
+
+**UI mínima:**
+
+```
+┌─ Worktrees ─────────────────────────────────────┐
+│ [+ Nuevo worktree]                              │
+├─────────────────────────────────────────────────┤
+│ ● main          C:/proyecto/          [principal]│
+│ ○ agent/front   C:/proyecto-front/    [Abrir]   │
+│ ○ agent/back    C:/proyecto-back/     [Abrir]   │
+└─────────────────────────────────────────────────┘
+```
+
+**Acciones con mouse:**
+
+- **+ Nuevo worktree** → diálogo: ruta, nombre de rama, checkbox "crear rama nueva"
+- **Abrir** → cambiar `repoPath` del `GitProvider` a esa carpeta (grafo + FileTracker se actualizan)
+- **Eliminar** → `removeWorktree` con confirmación
+
+**Flujo:**
+
+```
+WorktreePanel → listWorktrees() → render lista
+click Abrir → GitProvider repoPath = worktree.path → refresh grafo + FileTracker
+```
+
+**Commit sugerido:** `feat(git-ui): add WorktreePanel`
+
+---
+
+### 10.5 — Playground: modo multi-worktree
+
+Extender `App.tsx`:
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Repo: [main ▼]  Worktrees: [lista]  Rama: agent/front        │
+├──────────────┬─────────────────────┬─────────────────────────┤
+│ WorktreePanel│ BranchGraph         │ FileTracker             │
+│ (izq)        │ (centro)            │ (der)                   │
+└──────────────┴─────────────────────┴─────────────────────────┘
+```
+
+**Flujo de prueba completo (agentes IA):**
+
+1. Abrir playground apuntando al repo principal.
+2. Crear worktree `agent/front` y `agent/back` desde el panel.
+3. Seleccionar worktree front → modificar archivo en esa carpeta → stage + commit.
+4. Cambiar a worktree back → otro archivo → stage + commit.
+5. Volver a `main` → merge `agent/front` → merge `agent/back`.
+6. Ver grafo con las 3 ramas convergiendo.
+
+**Escenario de prueba sin agentes reales:**
+
+| Agente | Carpeta | Rama | Archivo a tocar |
+|---|---|---|---|
+| Front | `proyecto-front/` | `agent/front` | `src/App.tsx` |
+| Back | `proyecto-back/` | `agent/back` | `src/api.ts` |
+
+Cada uno hace commit en su worktree. El merge se hace desde `main` en el repo principal.
+
+**Commit sugerido:** `feat(playground): add multi-worktree layout and agent flow demo`
+
+---
+
+### 10.6 — Integración con agentes IA (Cursor / externos)
+
+**No es código obligatorio del MVP** — es el **caso de uso** que habilita el Paso 10:
+
+1. Usuario crea worktrees desde la UI (front / back).
+2. Abre **dos ventanas de Cursor** (o dos agentes) cada una en su carpeta worktree.
+3. Cada agente commitea en su rama sin conflictos de working tree.
+4. Usuario vuelve al playground / extensión y ve:
+   - Grafo con ramas paralelas
+   - FileTracker por worktree
+   - Botón merge para unir
+
+**Documentar en README o notas:** rutas de worktree + rama asignada por agente.
+
+---
+
+### Tabla resumen Paso 10
+
+| Sub-paso | Qué | Dónde |
+|---|---|---|
+| 10.1 | Tipo `Worktree` | `types.ts` |
+| 10.2 | `listWorktrees`, `addWorktree`, `removeWorktree` | `GitService.ts` |
+| 10.3 | Script prueba front/back | `scripts/test-worktrees-agents.ts` |
+| 10.4 | Panel UI worktrees | `WorktreePanel.tsx` |
+| 10.5 | Playground multi-worktree | `apps/playground` |
+| 10.6 | Flujo documentado agentes IA | README / notas |
+
+---
+
+### Comandos Git de referencia (Paso 10)
+
+```bash
+# Crear worktrees (equivalente a addWorktree)
+git worktree add ../mi-proyecto-front -b agent/front
+git worktree add ../mi-proyecto-back -b agent/back
+
+# Ver todos
+git worktree list
+
+# Trabajar en cada uno (cada agente en su carpeta)
+cd ../mi-proyecto-front && git status
+cd ../mi-proyecto-back && git status
+
+# Unir en main (desde repo principal)
+cd ../mi-proyecto
+git checkout main
+git merge agent/front
+git merge agent/back
+
+# Limpiar
+git worktree remove ../mi-proyecto-front
+git worktree remove ../mi-proyecto-back
+```
+
+---
+
+### Verificación final Paso 10
+
+- [ ] `listWorktrees()` coincide con `git worktree list`
+- [ ] Dos worktrees creados con ramas distintas
+- [ ] `GitService(rutaFront)` y `GitService(rutaBack)` devuelven ramas correctas
+- [ ] Commits independientes en cada worktree visibles en el grafo
+- [ ] Merge de ambas ramas a `main` desde UI o script
+- [ ] `removeWorktree` limpia sin romper el repo principal
+
+**Entregable:** Flujo completo **multi-rama / multi-carpeta** para agentes IA, visible y operable desde la interfaz.
+
+**Commits sugeridos:**
+
+- `feat(git-core): add Worktree type and worktree methods`
+- `feat(git-core): add test-worktrees-agents script`
+- `feat(git-ui): add WorktreePanel`
+- `feat(playground): multi-worktree agent demo`
+
 ---
 
 ## Orden de commits sugerido (referencia)
@@ -1075,6 +1424,9 @@ Abrir `http://localhost:5173`, pegar ruta del repo de prueba, probar flujo mouse
 10. `feat(git-ui): add FileTracker component`
 11. `feat(git-ui): add BranchGraph and ContextMenu`
 12. `feat(playground): add vite demo app`
+13. `feat(git-core): add worktree methods`
+14. `feat(git-ui): add WorktreePanel`
+15. `feat(playground): multi-worktree agent demo`
 
 ---
 
@@ -1109,9 +1461,12 @@ Abrir `http://localhost:5173`, pegar ruta del repo de prueba, probar flujo mouse
 - [ ] Paso 7: BranchGraph + menú contextual
 - [ ] Paso 8: Playground demo completa
 - [ ] Paso 9: Fase 2 (conflictos, diff, remoto)
+- [ ] Paso 10: Worktrees + ramas paralelas para agentes IA
 
 ---
 
 ## Próximo paso
 
 Empezar por **Paso 0** y **Paso 1**. Cuando termines un paso, marca el todo correspondiente como completado en este archivo.
+
+**Paso 10** (worktrees / agentes IA) requiere MVP (Paso 8) y conviene tener merge básico (Paso 9) antes de probar unir ramas de front y back.

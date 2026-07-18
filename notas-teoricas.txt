@@ -85,3 +85,367 @@ verificacion:
 -pnpm build => compila git-core; si hay errores de tipos en git-services falla 
 -node -e "import('@librery/git-core').then(m => console.log(m.GIT_CORE_VERSION))" => importa su package compilado y imprime version
 
+paso 3:
+
+GitService: solo lectura
+
+bueno lo que hace el GitService primero y principal en el contructor de dependencia
+le llega un repoPath en el cual va a trabajar la libreia y con la libreria de simpleGit
+queda "enganchado" a esta carpeta.
+
+metodos desarrollados :
+
+async isRepo(): Promise<boolean> {
+    return this.git.checkIsRepo();
+  }
+
+que hace el checkIsRepo() por detras?
+simple-git ejecuta git en el sistema(no inventa nada) . en la practica comprueba si ahi hay un work tree de git 
+es el equivalente a algo como (git rev-parse --is-inside-work-tree = devuelve true/ false segun la existencia de .git)
+
+------
+
+  async getCurrentBranch(): Promise<string> {
+    const summary = await this.git.branch();
+    return summary.current;
+  }
+
+que hace este metodo ?
+basicamente pregunta en que rama del repo estoy parado 
+cuando hace el git.branch() trae un resumen de ramas 
+y en el return busca la que esta activa = "master"
+
+seria lo mismo que esto (git branch --show-current o git branch -v)
+
+------
+
+  async listBranches(): Promise<Branch[]> {
+    const summary = await this.git.branch();
+    const current = summary.current;
+    return summary.all
+      .filter((name) => !name.startsWith("remotes/"))
+      .map((name) => ({
+        name,
+        current: name === current,
+        commit: summary.branches[name]?.commit ?? "",
+      }));
+  }
+
+  bueno listBranches sabemos que es un metodo para listar las ramas, que su
+  primera operacion es el git.branch para el listados de ramas del repo y despues genera
+  una constante para guardar la rama activa .
+
+  despues retorna todas las ramas y filtra las /remotas para solo mostrar locales.
+  y despues arma o mapea el objeto para devolverlo ..
+
+  [
+    { "name": "main", "current": true, "commit": "a1b2c3d" },
+    { "name": "feature/x", "current": false, "commit": "e4f5g6h" }
+  ]
+
+  git branch 
+
+--------
+ 
+   async getWorkingTree(): Promise<TrackedFile[]> {
+    const status = await this.git.status();
+    const files: TrackedFile[] = [];
+
+    for (const file of status.modified) {
+        files.push({ path: file, status: "modified" });
+    }
+    for (const file of status.created) {
+        files.push({ path: file, status: "added" });
+    }
+    for (const file of status.deleted) {
+        files.push({ path: file, status: "deleted" });
+    }
+    for (const file of status.not_added) {
+        files.push({ path: file, status: "untracked" });
+    }
+    for (const file of status.staged) {
+        files.push({ path: file, status: "staged" });
+    }
+
+    return files;
+  }
+
+  git status
+
+--------
+
+  async getCommitGraph(limit = 100): Promise<CommitNode[]> {
+    const log = await this.git.log([
+      `--max-count=${limit}`,
+      "--all",
+      "--format=%H|%h|%s|%an|%aI|%P|%D",
+    ]);
+
+    return log.all.map((entry) => ({
+      hash: entry.hash,
+      shortHash: entry.hash.slice(0, 7),
+      message: entry.message,
+      author: entry.author_name,
+      date: new Date(entry.date),
+      parents: entry.refs ? [] : [], // TODO: usar entry.parents si disponible
+      refs: parseRefs(entry.refs),
+    }));
+  }
+
+  que hace este metodo?
+  trae el historial de commits para armar el grafo visual.
+  git.log pide hasta "limit" commits de todas las ramas (--all).
+  despues mapea cada entry a un CommitNode (hash, mensaje, autor, fecha, refs).
+
+  parseRefs(refs):
+  helper AFUERA de la clase. parte el string de refs por coma y limpia espacios.
+  ej: "HEAD -> main, origin/main" => ["HEAD -> main", "origin/main"]
+
+  nota: parents hoy esta mal (entry.refs ? [] : []) — hay que usar parents reales
+  cuando se refine el parser.
+
+  git log --all --max-count=100
+
+========
+paso 4:
+GitService: escritura (mutaciones)
+
+antes de escribir, validadores AFUERA de la clase (helpers del archivo):
+
+const BRANCH_NAME_REGEX = /^[a-zA-Z0-9._/-]+$/;
+
+function validateBranchName(name: string): void {
+  if (!BRANCH_NAME_REGEX.test(name)) {
+    throw new GitError(`Nombre de rama inválido: ${name}`);
+  }
+}
+
+function validateFilePath(file: string): void {
+  if (file.includes("..")) {
+    throw new GitError(`Ruta de archivo inválida: ${file}`);
+  }
+}
+
+por que van fuera de la clase?
+dentro de una clase solo van constructor, metodos y propiedades.
+no se puede poner "function xxx()" suelta adentro (error Unexpected token).
+como no usan this.git, van como helpers del modulo.
+alternativa valida: private validateBranchName() como metodo de la clase.
+
+importante: el mensaje de validateBranchName debe usar backticks `...${name}`
+si usas comillas normales "${name}" no interpola.
+
+------
+
+  async stage(files: string[]): Promise<void> {
+    files.forEach(validateFilePath);
+    await this.git.add(files);
+  }
+
+  que hace?
+  mete archivos al area de staging (preparados para commit).
+  primero valida que ningun path tenga ".." (seguridad).
+  despues git.add = git add <archivos>
+
+  git add archivo.txt
+
+------
+
+  async unstage(files: string[]): Promise<void> {
+    files.forEach(validateFilePath);
+    await this.git.reset(["HEAD", ...files]);
+  }
+
+  que hace?
+  saca archivos del staging SIN borrar los cambios en disco.
+  simple-git usa reset HEAD <files> (equivale a git restore --staged).
+
+  git restore --staged archivo.txt
+  (o git reset HEAD archivo.txt)
+
+------
+
+  async commit(message: string): Promise<void> {
+    if (!message.trim()) {
+      throw new GitError("El mensaje de commit no puede estar vacío");
+    }
+    await this.git.commit(message);
+  }
+
+  que hace?
+  crea un commit con lo que esta en staging.
+  si el mensaje esta vacio tira GitError (mensaje en español).
+  git.commit = git commit -m "mensaje"
+
+  git commit -m "feat: algo"
+
+------
+
+  async createBranch(name: string, fromRef: string): Promise<void> {
+    validateBranchName(name);
+    await this.git.branch([name, fromRef]);
+  }
+
+  que hace?
+  crea una rama nueva apuntando a fromRef (rama o hash de commit).
+  valida el nombre con el regex.
+  NO cambia la rama activa (solo crea el puntero).
+  git.branch([name, fromRef]) = git branch <nombre> <ref>
+
+  git branch feature/x main
+  git branch feature/x a1b2c3d
+
+------
+
+  async checkout(ref: string): Promise<void> {
+    await this.git.checkout(ref);
+  }
+
+  que hace?
+  cambia la rama (o commit) activa del working tree.
+  despues getCurrentBranch() deberia devolver el nuevo ref.
+
+  git checkout feature/x
+  git switch feature/x
+
+------
+
+  async merge(sourceBranch: string): Promise<MergeResult> {
+    try {
+      await this.git.merge([sourceBranch]);
+      return { success: true, message: `Merge de ${sourceBranch} completado` };
+    } catch (err) {
+      const status = await this.git.status();
+      if (status.conflicted.length > 0) {
+        return {
+          success: false,
+          conflicts: status.conflicted,
+          message: "Merge con conflictos",
+        };
+      }
+      throw new GitError(String(err));
+    }
+  }
+
+  que hace?
+  fusiona sourceBranch DENTRO de la rama actual.
+  si sale bien => MergeResult success true.
+  si hay conflictos => success false + lista de archivos conflicted.
+  si falla por otra razon => GitError.
+
+  git merge feature/x
+
+--------
+verificacion paso 4 (manual / smoke test):
+
+1. modificar un archivo -> getWorkingTree muestra modified
+2. stage([archivo]) -> aparece staged
+3. unstage([archivo]) -> vuelve a modified
+4. stage + commit("mensaje") -> working tree limpio
+5. createBranch("test/x", "HEAD") -> sale en listBranches
+6. checkout("test/x") -> getCurrentBranch = test/x
+7. merge("otra-rama") sin conflictos -> success true
+
+========
+paso 5: (UI base — git-ui-react) HECHO
+
+package @librery/git-ui-react
+estructura:
+  packages/git-ui-react/src/
+    GitProvider.tsx
+    hooks/useGit.ts
+    index.ts
+
+GitProvider(repoPath):
+- crea new GitService(repoPath) con useMemo
+- guarda refreshKey (number) + refresh() que incrementa el key
+- comparte { service, refreshKey, refresh } por React Context
+
+useGit():
+- lee el Context
+- si no hay provider => error "useGit debe usarse dentro de GitProvider"
+- return { service, refreshKey, refresh }
+
+deps:
+- peer: react, react-dom
+- dependency: @librery/git-core workspace:*
+
+verificacion: pnpm build (git-core + git-ui-react OK)
+
+========
+paso 6: FileTracker HECHO
+
+componente: packages/git-ui-react/src/FileTracker.tsx
+
+comportamiento:
+- tres secciones: Sin seguimiento | Modificados | En stage
+- clic en fila untracked/modified => service.stage([path]) => refresh()
+- clic en fila staged => service.unstage([path]) => refresh()
+- input mensaje + boton Commit => service.commit(message) => refresh()
+
+flujo:
+useEffect([service, refreshKey]) => getWorkingTree() => setFiles
+click archivo => stage/unstage => refresh() (incrementa refreshKey => vuelve a cargar)
+click Commit => commit => limpia mensaje => refresh()
+
+uso:
+<GitProvider repoPath="C:/ruta/repo">
+  <FileTracker />
+</GitProvider>
+
+verificacion: pnpm build OK
+siguiente: paso 7 BranchGraph + ContextMenu
+
+========
+paso 8: Playground HECHO
+
+apps/playground — demo Vite en el browser
+
+problema: simple-git NO corre en el browser (necesita Node + git CLI).
+solucion:
+- vite.config.ts: plugin con middleware POST /api/git
+  => en el servidor Node crea GitService(repoPath) y ejecuta method + args
+- ApiGitService (browser): implementa IGitService via fetch("/api/git")
+- GitProvider ahora recibe createService={(path) => new ApiGitService(path)}
+  (ya no importa GitService dentro del Provider → el bundle del browser no arrastra simple-git)
+
+layout App:
+- input ruta del repo + Abrir
+- Header: rama actual + Refresh
+- BranchGraph (paso 7) + FileTracker (paso 6)
+
+como correr:
+  pnpm install
+  pnpm build          # compila packages
+  pnpm dev            # abre http://localhost:5173
+
+probar:
+1. pegar ruta de un repo git real
+2. Abrir → debe decir repo OK y mostrar rama
+3. modificar un archivo en el repo → Refresh → aparece en Modificados
+4. clic → stage → Commit
+
+========
+paso 7: BranchGraph + ContextMenu HECHO
+
+deps: @gitgraph/react (solo dibuja; no ejecuta git)
+
+getCommitGraph mejorado:
+- git log --pretty con parents reales (%P) y decoraciones (%d)
+- parseRefs limpia "HEAD ->", "tag:", parentesis
+
+BranchGraph:
+- carga getCommitGraph + listBranches + getCurrentBranch
+- Gitgraph pinta commits en orden cronologico
+- clic en nodo => selecciona CommitNode => abre ContextMenu
+
+ContextMenu acciones:
+- Crear rama aqui => createBranch(name, commit.hash)
+- Checkout este commit => checkout(hash)  (detached HEAD)
+- Checkout ref (si el commit tiene refs)
+- Merge desde… => merge(otraRama) en la rama actual
+
+playground: <BranchGraph /> al lado de <FileTracker />
+
+nota: el grafo MVP es lineal sobre la rama actual + tags de refs;
+topologia completa de merges multi-rama se puede enriquecer despues.
