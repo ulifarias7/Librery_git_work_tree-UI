@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileTracker, BranchGraph, GitProvider, useGit } from "@librery/git-ui-react";
+import {
+  FileTracker,
+  BranchGraph,
+  GitProvider,
+  useGit,
+  MergeDialog,
+  WorktreePanel,
+} from "@librery/git-ui-react";
 import { ApiGitService } from "./ApiGitService";
 import "./styles.css";
 
@@ -10,15 +17,17 @@ function createService(repoPath: string) {
   return new ApiGitService(repoPath);
 }
 
-function Header() {
+function Header({ onOpenMerge }: { onOpenMerge: () => void }) {
   const { service, refresh, refreshKey } = useGit();
-  const [branch, setBranch] = useState<string>("…");
+  const [branch, setBranch] = useState("…");
   const [isRepo, setIsRepo] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmPush, setConfirmPush] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
+    void (async () => {
       try {
         const ok = await service.isRepo();
         if (cancelled) return;
@@ -26,9 +35,7 @@ function Header() {
         if (ok) {
           const b = await service.getCurrentBranch();
           if (!cancelled) setBranch(b);
-        } else {
-          setBranch("—");
-        }
+        } else setBranch("—");
         setError(null);
       } catch (err) {
         if (!cancelled) {
@@ -37,12 +44,31 @@ function Header() {
           setBranch("—");
         }
       }
-    }
-    void load();
+    })();
     return () => {
       cancelled = true;
     };
   }, [service, refreshKey]);
+
+  async function remote(action: "fetch" | "pull" | "push") {
+    if (action === "push" && !confirmPush) {
+      setConfirmPush(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (action === "fetch") await service.fetch();
+      if (action === "pull") await service.pull();
+      if (action === "push") await service.push();
+      setConfirmPush(false);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <header className="header-bar">
@@ -50,9 +76,7 @@ function Header() {
         <span className="label">Rama activa</span>
         <span className="branch">{branch}</span>
       </div>
-      <div
-        className={`header-status ${isRepo === false ? "is-bad" : ""}`}
-      >
+      <div className={`header-status ${isRepo === false ? "is-bad" : ""}`}>
         <span className="dot" aria-hidden />
         {isRepo === null
           ? "Comprobando…"
@@ -60,14 +84,48 @@ function Header() {
             ? "Repositorio válido"
             : "No es un repositorio Git"}
       </div>
-      <button
-        type="button"
-        className="btn btn-quiet"
-        onClick={refresh}
-        style={{ marginLeft: "auto" }}
-      >
-        Actualizar
-      </button>
+      <div className="remote-actions" style={{ marginLeft: "auto" }}>
+        <button
+          type="button"
+          className="btn btn-ghost-dark"
+          disabled={busy}
+          onClick={onOpenMerge}
+        >
+          Merge…
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost-dark"
+          disabled={busy}
+          onClick={() => void remote("fetch")}
+        >
+          Fetch
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost-dark"
+          disabled={busy}
+          onClick={() => void remote("pull")}
+        >
+          Pull
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          disabled={busy}
+          onClick={() => void remote("push")}
+        >
+          {confirmPush ? "Confirmar push" : "Push"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={refresh}
+          disabled={busy}
+        >
+          Actualizar
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -79,13 +137,19 @@ function Header() {
 
 function PlaygroundBody({
   draftPath,
+  repoPath,
   onDraftChange,
   onApply,
+  onOpenWorktree,
 }: {
   draftPath: string;
+  repoPath: string;
   onDraftChange: (v: string) => void;
   onApply: () => void;
+  onOpenWorktree: (path: string) => void;
 }) {
+  const [mergeOpen, setMergeOpen] = useState(false);
+
   return (
     <>
       <div className="repo-panel">
@@ -104,10 +168,17 @@ function PlaygroundBody({
           Abrir
         </button>
       </div>
-      <Header />
+      <Header onOpenMerge={() => setMergeOpen(true)} />
+      <MergeDialog open={mergeOpen} onClose={() => setMergeOpen(false)} />
       <div className="layout-grid">
         <BranchGraph />
-        <FileTracker />
+        <div className="layout-side">
+          <FileTracker />
+          <WorktreePanel
+            currentRepoPath={repoPath}
+            onOpenWorktree={onOpenWorktree}
+          />
+        </div>
       </div>
     </>
   );
@@ -121,6 +192,11 @@ export function App() {
     setRepoPath(draftPath.trim());
   }, [draftPath]);
 
+  const openWorktree = useCallback((path: string) => {
+    setDraftPath(path);
+    setRepoPath(path);
+  }, []);
+
   return (
     <div className="app-shell">
       <header className="app-top">
@@ -131,8 +207,8 @@ export function App() {
           </h1>
         </div>
         <p className="app-lead">
-          Control de versiones con mouse: grafo, archivos, stage y commit
-          sobre un repo local real.
+          Grafo, archivos, merge, remoto y worktrees — todo con mouse sobre un
+          repo local.
         </p>
       </header>
 
@@ -143,8 +219,10 @@ export function App() {
       >
         <PlaygroundBody
           draftPath={draftPath}
+          repoPath={repoPath}
           onDraftChange={setDraftPath}
           onApply={applyPath}
+          onOpenWorktree={openWorktree}
         />
       </GitProvider>
     </div>

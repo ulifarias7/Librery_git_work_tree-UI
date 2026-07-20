@@ -4,37 +4,37 @@ overview: "Plan incremental paso a paso para construir la librería de interfaz 
 todos:
   - id: paso-0-prerequisitos
     content: "Paso 0: Verificar Node 20+, pnpm/npm, Git for Windows y repo de prueba local"
-    status: pending
+    status: completed
   - id: paso-1-monorepo
     content: "Paso 1: Scaffold monorepo (pnpm workspaces, tsconfig, packages vacíos, build OK)"
-    status: pending
+    status: completed
   - id: paso-2-git-core-base
     content: "Paso 2: Package git-core — tipos, GitService esqueleto, instalar simple-git"
-    status: pending
+    status: completed
   - id: paso-3-gitservice-lectura
     content: "Paso 3: GitService solo lectura — isRepo, listBranches, getWorkingTree, getCommitGraph"
-    status: pending
+    status: completed
   - id: paso-4-gitservice-escritura
     content: "Paso 4: GitService escritura — stage, unstage, commit, createBranch, checkout, merge"
-    status: pending
+    status: completed
   - id: paso-5-git-ui-base
     content: "Paso 5: Package git-ui-react — GitProvider, useGit hook, peer deps React"
-    status: pending
+    status: completed
   - id: paso-6-file-tracker
     content: "Paso 6: Componente FileTracker — listas de archivos, stage/unstage, commit"
-    status: pending
+    status: completed
   - id: paso-7-branch-graph
     content: "Paso 7: BranchGraph + ContextMenu — grafo, crear rama, checkout, merge"
-    status: pending
+    status: completed
   - id: paso-8-playground
     content: "Paso 8: App playground con Vite — demo mouse-only contra repo real"
-    status: pending
+    status: completed
   - id: paso-9-fase-2
     content: "Paso 9 (fase 2): conflictos de merge, diff, fetch/pull/push, paginación del grafo"
-    status: pending
+    status: completed
   - id: paso-10-worktrees-agentes
     content: "Paso 10 (fase 3): Git worktrees — ramas paralelas para agentes IA (front/back), UI y merge"
-    status: pending
+    status: completed
 isProject: true
 ---
 
@@ -1460,8 +1460,8 @@ git worktree remove ../mi-proyecto-back
 - [ ] Paso 6: FileTracker operativo
 - [ ] Paso 7: BranchGraph + menú contextual
 - [ ] Paso 8: Playground demo completa
-- [ ] Paso 9: Fase 2 (conflictos, diff, remoto)
-- [ ] Paso 10: Worktrees + ramas paralelas para agentes IA
+- [x] Paso 9: Fase 2 (conflictos, diff, remoto)
+- [x] Paso 10: Worktrees + ramas paralelas para agentes IA
 
 ---
 

@@ -1,6 +1,14 @@
 // clase principal que implementa la logica de git
 import { simpleGit, SimpleGit } from "simple-git";
-import type { Branch, CommitNode, MergeResult, TrackedFile, IGitService } from "./types.js";
+import { resolve, normalize } from "node:path";
+import type {
+  Branch,
+  CommitNode,
+  MergeResult,
+  TrackedFile,
+  IGitService,
+  Worktree,
+} from "./types.js";
 import { GitError } from "./types.js";
 
 const BRANCH_NAME_REGEX = /^[a-zA-Z0-9._/-]+$/;
@@ -10,9 +18,16 @@ function validateBranchName(name: string): void {
     throw new GitError(`Nombre de rama inválido: ${name}`);
   }
 }
+
 function validateFilePath(file: string): void {
   if (file.includes("..")) {
     throw new GitError(`Ruta de archivo inválida: ${file}`);
+  }
+}
+
+function validateWorktreePath(worktreePath: string): void {
+  if (worktreePath.includes("..")) {
+    throw new GitError(`Ruta de worktree inválida: ${worktreePath}`);
   }
 }
 
@@ -28,6 +43,10 @@ function parseRefs(refs: string): string[] {
     .filter((r) => r && r !== "HEAD");
 }
 
+function normalizePath(p: string): string {
+  return normalize(resolve(p)).replace(/\\/g, "/").toLowerCase();
+}
+
 export class GitService implements IGitService {
   private git: SimpleGit;
 
@@ -39,13 +58,11 @@ export class GitService implements IGitService {
     return this.git.checkIsRepo();
   }
 
-  // devuelve "main" (o la rama activa).
   async getCurrentBranch(): Promise<string> {
     const summary = await this.git.branch();
     return summary.current;
   }
 
-  // devuelve todas las ramas locales (no remotes) con estado actual y commit.
   async listBranches(): Promise<Branch[]> {
     const summary = await this.git.branch();
     const current = summary.current;
@@ -62,20 +79,25 @@ export class GitService implements IGitService {
     const status = await this.git.status();
     const files: TrackedFile[] = [];
 
+    for (const file of status.conflicted) {
+      files.push({ path: file, status: "conflicted" });
+    }
     for (const file of status.modified) {
-        files.push({ path: file, status: "modified" });
+      files.push({ path: file, status: "modified" });
     }
     for (const file of status.created) {
-        files.push({ path: file, status: "added" });
+      files.push({ path: file, status: "added" });
     }
     for (const file of status.deleted) {
-        files.push({ path: file, status: "deleted" });
+      files.push({ path: file, status: "deleted" });
     }
     for (const file of status.not_added) {
-        files.push({ path: file, status: "untracked" });
+      files.push({ path: file, status: "untracked" });
     }
     for (const file of status.staged) {
+      if (!status.conflicted.includes(file)) {
         files.push({ path: file, status: "staged" });
+      }
     }
 
     return files;
@@ -109,8 +131,7 @@ export class GitService implements IGitService {
         };
       });
   }
-//comentario 2
-//comentario de que hace esta funcion
+
   async stage(files: string[]): Promise<void> {
     files.forEach(validateFilePath);
     await this.git.add(files);
@@ -152,5 +173,105 @@ export class GitService implements IGitService {
       }
       throw new GitError(String(err));
     }
+  }
+
+  async getDiff(path: string): Promise<string> {
+    validateFilePath(path);
+    const staged = await this.git.diff(["--cached", "--", path]);
+    const unstaged = await this.git.diff(["--", path]);
+    const parts = [staged, unstaged].filter((p) => p.trim());
+    if (parts.length === 0) {
+      // untracked: show as new file content via show / or empty
+      try {
+        const status = await this.git.status();
+        if (status.not_added.includes(path) || status.created.includes(path)) {
+          return `(archivo nuevo / sin diff staged)\n${path}`;
+        }
+      } catch {
+        /* ignore */
+      }
+      return "(sin diferencias)";
+    }
+    return parts.join("\n\n");
+  }
+
+  async getConflicts(): Promise<string[]> {
+    const status = await this.git.status();
+    return status.conflicted;
+  }
+
+  async abortMerge(): Promise<void> {
+    await this.git.raw(["merge", "--abort"]);
+  }
+
+  async fetch(): Promise<void> {
+    await this.git.fetch();
+  }
+
+  async pull(): Promise<void> {
+    await this.git.pull();
+  }
+
+  async push(): Promise<void> {
+    await this.git.push();
+  }
+
+  async listWorktrees(): Promise<Worktree[]> {
+    const raw = await this.git.raw(["worktree", "list", "--porcelain"]);
+    const blocks = raw.trim().split("\n\n").filter(Boolean);
+    const mainNorm = normalizePath(this.repoPath);
+
+    return blocks.map((block) => {
+      const lines = block.split("\n");
+      let path = "";
+      let commit = "";
+      let branch = "detached";
+
+      for (const line of lines) {
+        if (line.startsWith("worktree ")) path = line.slice("worktree ".length);
+        else if (line.startsWith("HEAD ")) commit = line.slice("HEAD ".length).slice(0, 7);
+        else if (line.startsWith("branch ")) {
+          branch = line.slice("branch ".length).replace(/^refs\/heads\//, "");
+        } else if (line === "detached") {
+          branch = "detached";
+        }
+      }
+
+      return {
+        path,
+        branch,
+        commit,
+        isMain: normalizePath(path) === mainNorm,
+      };
+    });
+  }
+
+  async addWorktree(
+    worktreePath: string,
+    branch: string,
+    options?: { createBranch?: boolean; baseRef?: string }
+  ): Promise<void> {
+    validateWorktreePath(worktreePath);
+    validateBranchName(branch);
+
+    const args = ["worktree", "add"];
+    if (options?.createBranch) {
+      args.push("-b", branch, worktreePath);
+      if (options.baseRef) args.push(options.baseRef);
+    } else {
+      args.push(worktreePath, branch);
+    }
+
+    await this.git.raw(args);
+  }
+
+  async removeWorktree(worktreePath: string, force = false): Promise<void> {
+    validateWorktreePath(worktreePath);
+    if (normalizePath(worktreePath) === normalizePath(this.repoPath)) {
+      throw new GitError("No se puede eliminar el worktree principal");
+    }
+    const args = ["worktree", "remove", worktreePath];
+    if (force) args.push("--force");
+    await this.git.raw(args);
   }
 }

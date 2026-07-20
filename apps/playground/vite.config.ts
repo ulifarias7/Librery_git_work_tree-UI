@@ -13,7 +13,16 @@ type GitMethod =
   | "commit"
   | "createBranch"
   | "checkout"
-  | "merge";
+  | "merge"
+  | "getDiff"
+  | "getConflicts"
+  | "abortMerge"
+  | "fetch"
+  | "pull"
+  | "push"
+  | "listWorktrees"
+  | "addWorktree"
+  | "removeWorktree";
 
 function readBody(req: import("http").IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {

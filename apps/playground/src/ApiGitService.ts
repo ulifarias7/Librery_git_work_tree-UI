@@ -4,12 +4,9 @@ import type {
   IGitService,
   MergeResult,
   TrackedFile,
+  Worktree,
 } from "@librery/git-core";
 
-/**
- * Cliente HTTP que implementa IGitService.
- * El browser no puede usar simple-git; llama a la API del servidor Vite.
- */
 export class ApiGitService implements IGitService {
   constructor(private repoPath: string) {}
 
@@ -23,7 +20,6 @@ export class ApiGitService implements IGitService {
         args,
       }),
     });
-
     const data = (await res.json()) as { result?: T; error?: string };
     if (!res.ok || data.error) {
       throw new Error(data.error ?? `Error HTTP ${res.status}`);
@@ -34,44 +30,65 @@ export class ApiGitService implements IGitService {
   isRepo(): Promise<boolean> {
     return this.call("isRepo");
   }
-
   getCurrentBranch(): Promise<string> {
     return this.call("getCurrentBranch");
   }
-
   listBranches(): Promise<Branch[]> {
     return this.call("listBranches");
   }
-
   getWorkingTree(): Promise<TrackedFile[]> {
     return this.call("getWorkingTree");
   }
-
   getCommitGraph(limit = 100): Promise<CommitNode[]> {
     return this.call("getCommitGraph", [limit]);
   }
-
   stage(files: string[]): Promise<void> {
     return this.call("stage", [files]);
   }
-
   unstage(files: string[]): Promise<void> {
     return this.call("unstage", [files]);
   }
-
   commit(message: string): Promise<void> {
     return this.call("commit", [message]);
   }
-
   createBranch(name: string, fromRef: string): Promise<void> {
     return this.call("createBranch", [name, fromRef]);
   }
-
   checkout(ref: string): Promise<void> {
     return this.call("checkout", [ref]);
   }
-
   merge(sourceBranch: string): Promise<MergeResult> {
     return this.call("merge", [sourceBranch]);
+  }
+  getDiff(path: string): Promise<string> {
+    return this.call("getDiff", [path]);
+  }
+  getConflicts(): Promise<string[]> {
+    return this.call("getConflicts");
+  }
+  abortMerge(): Promise<void> {
+    return this.call("abortMerge");
+  }
+  fetch(): Promise<void> {
+    return this.call("fetch");
+  }
+  pull(): Promise<void> {
+    return this.call("pull");
+  }
+  push(): Promise<void> {
+    return this.call("push");
+  }
+  listWorktrees(): Promise<Worktree[]> {
+    return this.call("listWorktrees");
+  }
+  addWorktree(
+    worktreePath: string,
+    branch: string,
+    options?: { createBranch?: boolean; baseRef?: string }
+  ): Promise<void> {
+    return this.call("addWorktree", [worktreePath, branch, options]);
+  }
+  removeWorktree(worktreePath: string, force?: boolean): Promise<void> {
+    return this.call("removeWorktree", [worktreePath, force]);
   }
 }

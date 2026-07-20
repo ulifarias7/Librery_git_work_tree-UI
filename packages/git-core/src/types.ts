@@ -1,4 +1,4 @@
-// en este archivo van los tipos de datos compartidos entre los diferentes paquetes de git-core
+// Tipos compartidos de @librery/git-core
 
 export interface CommitNode {
   hash: string;
@@ -7,7 +7,7 @@ export interface CommitNode {
   author: string;
   date: Date;
   parents: string[];
-  refs: string[]; // ej: ["main", "origin/main"]
+  refs: string[];
 }
 
 export interface Branch {
@@ -22,7 +22,8 @@ export type FileStatus =
   | "deleted"
   | "untracked"
   | "staged"
-  | "renamed";
+  | "renamed"
+  | "conflicted";
 
 export interface TrackedFile {
   path: string;
@@ -33,6 +34,13 @@ export interface MergeResult {
   success: boolean;
   conflicts?: string[];
   message: string;
+}
+
+export interface Worktree {
+  path: string;
+  branch: string;
+  commit: string;
+  isMain: boolean;
 }
 
 export class GitError extends Error {
@@ -58,4 +66,17 @@ export interface IGitService {
   createBranch(name: string, fromRef: string): Promise<void>;
   checkout(ref: string): Promise<void>;
   merge(sourceBranch: string): Promise<MergeResult>;
+  getDiff(path: string): Promise<string>;
+  getConflicts(): Promise<string[]>;
+  abortMerge(): Promise<void>;
+  fetch(): Promise<void>;
+  pull(): Promise<void>;
+  push(): Promise<void>;
+  listWorktrees(): Promise<Worktree[]>;
+  addWorktree(
+    worktreePath: string,
+    branch: string,
+    options?: { createBranch?: boolean; baseRef?: string }
+  ): Promise<void>;
+  removeWorktree(worktreePath: string, force?: boolean): Promise<void>;
 }

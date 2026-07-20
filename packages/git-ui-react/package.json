@@ -15,7 +15,6 @@
     "react-dom": "^18.0.0"
   },
   "dependencies": {
-    "@gitgraph/react": "^1.6.0",
     "@librery/git-core": "workspace:*"
   },
   "scripts": {
