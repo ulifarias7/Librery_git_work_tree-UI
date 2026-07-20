@@ -1,178 +1,193 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { TrackedFile } from "@librery/git-core";
 import { useGit } from "./hooks/useGit.js";
-
-const c = {
-  ink: "#071525",
-  inkSoft: "#1e3a5f",
-  blue: "#0b6bcb",
-  blueDeep: "#084a8c",
-  celeste: "#4fc3f7",
-  wash: "#dff4ff",
-  mist: "#f4fafd",
-  yellow: "#ffc933",
-  yellowDeep: "#e6a800",
-  line: "rgba(8, 74, 140, 0.14)",
-  danger: "#c81e4a",
-  white: "#ffffff",
-};
+import { DiffViewer } from "./DiffViewer.js";
+import { theme as t } from "./theme.js";
 
 const shell: CSSProperties = {
-  fontFamily: '"Outfit", "Segoe UI", system-ui, sans-serif',
-  background: "rgba(255,255,255,0.88)",
-  border: `1px solid ${c.line}`,
-  borderTop: `3px solid ${c.blueDeep}`,
+  fontFamily: t.fontBody,
+  background: t.bgPanel,
+  border: `1px solid ${t.line}`,
+  borderTop: `3px solid ${t.yellow}`,
   padding: "1.25rem 1.2rem 1.35rem",
-  color: c.ink,
+  color: t.text,
 };
 
-const title: CSSProperties = {
-  margin: "0 0 1rem",
-  fontFamily: '"Syne", sans-serif',
+const btnAction: CSSProperties = {
+  border: "none",
+  background: t.yellow,
+  color: "#0a0a0a",
   fontWeight: 700,
-  fontSize: "1.35rem",
-  letterSpacing: "-0.03em",
-  color: c.blueDeep,
-};
-
-const section: CSSProperties = {
-  marginBottom: "1rem",
-};
-
-const sectionLabel: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "baseline",
-  marginBottom: "0.4rem",
-};
-
-const sectionTitle: CSSProperties = {
-  margin: 0,
-  fontSize: "0.7rem",
-  fontWeight: 700,
-  letterSpacing: "0.12em",
-  textTransform: "uppercase",
-  color: c.blue,
-};
-
-const countStyle: CSSProperties = {
-  fontFamily: '"Syne", sans-serif',
-  fontWeight: 700,
-  fontSize: "0.95rem",
-  color: c.inkSoft,
-};
-
-const list: CSSProperties = {
-  listStyle: "none",
-  margin: 0,
-  padding: 0,
-  borderTop: `1px solid ${c.line}`,
-};
-
-const rowBase: CSSProperties = {
-  padding: "0.7rem 0.15rem",
+  fontSize: "0.72rem",
+  padding: "0.3rem 0.55rem",
   cursor: "pointer",
-  borderBottom: `1px solid ${c.line}`,
-  display: "grid",
-  gridTemplateColumns: "1fr auto",
-  gap: "0.75rem",
-  alignItems: "center",
-  transition: "background 0.15s, padding-left 0.15s",
+  whiteSpace: "nowrap",
 };
 
-function statusTone(status: string): { bg: string; fg: string } {
-  if (status === "staged") return { bg: c.yellow, fg: c.ink };
-  if (status === "untracked") return { bg: c.wash, fg: c.blueDeep };
-  return { bg: c.mist, fg: c.blue };
+const btnGhost: CSSProperties = {
+  border: `1px solid ${t.line}`,
+  background: "transparent",
+  color: t.yellow,
+  fontSize: "0.7rem",
+  padding: "0.25rem 0.45rem",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+function actionLabel(status: TrackedFile["status"]): string | null {
+  if (status === "conflicted") return null;
+  if (status === "staged") return "← Quitar";
+  if (status === "untracked") return "→ Stage";
+  return "→ Stage";
 }
 
 function FileRow({
   file,
-  onClick,
+  onAction,
+  onDiff,
+  disabled,
 }: {
   file: TrackedFile;
-  onClick: () => void;
+  onAction: () => void;
+  onDiff: () => void;
+  disabled: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
-  const tone = statusTone(file.status);
+  const label = actionLabel(file.status);
 
   return (
     <li
       style={{
-        ...rowBase,
-        background: hovered ? c.wash : "transparent",
-        paddingLeft: hovered ? "0.45rem" : "0.15rem",
-        borderLeft: hovered ? `3px solid ${c.yellow}` : "3px solid transparent",
+        padding: "0.65rem 0.35rem",
+        borderBottom: `1px solid ${t.lineSoft}`,
+        display: "grid",
+        gridTemplateColumns: "1fr auto auto auto",
+        gap: "0.45rem",
+        alignItems: "center",
+        background: hovered ? t.bgHover : "transparent",
+        borderLeft: hovered ? `3px solid ${t.yellow}` : "3px solid transparent",
       }}
-      onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      title="Clic para stage / unstage"
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
     >
-      <span style={{ wordBreak: "break-all", fontSize: "0.92rem" }}>
-        {file.path}
-      </span>
+      <span style={{ wordBreak: "break-all", fontSize: "0.9rem" }}>{file.path}</span>
       <span
         style={{
           fontSize: "0.65rem",
           fontWeight: 700,
-          letterSpacing: "0.08em",
           textTransform: "uppercase",
-          padding: "0.2rem 0.45rem",
-          background: tone.bg,
-          color: tone.fg,
+          padding: "0.15rem 0.4rem",
+          background:
+            file.status === "conflicted"
+              ? "rgba(251,113,133,0.2)"
+              : t.yellowSoft,
+          color: file.status === "conflicted" ? t.danger : t.yellow,
         }}
       >
         {file.status}
       </span>
+      <button type="button" onClick={onDiff} style={btnGhost} disabled={disabled}>
+        Diff
+      </button>
+      {label && (
+        <button
+          type="button"
+          onClick={onAction}
+          disabled={disabled}
+          style={{
+            ...btnAction,
+            opacity: disabled ? 0.4 : 1,
+            cursor: disabled ? "not-allowed" : "pointer",
+          }}
+          title={
+            file.status === "staged"
+              ? "Quitar del stage"
+              : file.status === "untracked"
+                ? "Agregar al stage (git add)"
+                : "Pasar a stage (git add)"
+          }
+        >
+          {label}
+        </button>
+      )}
     </li>
   );
 }
 
-function FileSection({
+function Section({
   title,
   files,
-  emptyText,
-  onFileClick,
+  empty,
+  bulkLabel,
+  onBulk,
+  onAction,
+  onDiff,
+  disabled,
 }: {
   title: string;
   files: TrackedFile[];
-  emptyText: string;
-  onFileClick: (file: TrackedFile) => void;
+  empty: string;
+  bulkLabel?: string;
+  onBulk?: () => void;
+  onAction: (f: TrackedFile) => void;
+  onDiff: (f: TrackedFile) => void;
+  disabled: boolean;
 }) {
   return (
-    <section style={section}>
-      <div style={sectionLabel}>
-        <h3 style={sectionTitle}>{title}</h3>
-        <span style={countStyle}>{files.length}</span>
+    <section style={{ marginBottom: "0.9rem" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "0.5rem",
+          marginBottom: "0.35rem",
+        }}
+      >
+        <h3
+          style={{
+            margin: 0,
+            fontSize: "0.7rem",
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            color: t.yellow,
+          }}
+        >
+          {title}
+        </h3>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+          <span style={{ fontFamily: t.fontDisplay, color: t.textMuted }}>
+            {files.length}
+          </span>
+          {bulkLabel && onBulk && files.length > 0 && (
+            <button
+              type="button"
+              onClick={onBulk}
+              disabled={disabled}
+              style={{
+                ...btnAction,
+                opacity: disabled ? 0.4 : 1,
+                cursor: disabled ? "not-allowed" : "pointer",
+              }}
+            >
+              {bulkLabel}
+            </button>
+          )}
+        </div>
       </div>
-      <ul style={list}>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {files.length === 0 ? (
-          <li
-            style={{
-              ...rowBase,
-              cursor: "default",
-              color: c.inkSoft,
-              opacity: 0.65,
-              borderLeft: "3px solid transparent",
-            }}
-          >
-            {emptyText}
+          <li style={{ color: t.textMuted, padding: "0.5rem 0", fontSize: "0.85rem" }}>
+            {empty}
           </li>
         ) : (
-          files.map((file) => (
+          files.map((f) => (
             <FileRow
-              key={`${file.status}:${file.path}`}
-              file={file}
-              onClick={() => onFileClick(file)}
+              key={`${f.status}:${f.path}`}
+              file={f}
+              onAction={() => onAction(f)}
+              onDiff={() => onDiff(f)}
+              disabled={disabled}
             />
           ))
         )}
@@ -187,11 +202,11 @@ export function FileTracker() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [diffPath, setDiffPath] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function load() {
+    void (async () => {
       try {
         const tree = await service.getWorkingTree();
         if (!cancelled) {
@@ -203,33 +218,25 @@ export function FileTracker() {
           setError(err instanceof Error ? err.message : String(err));
         }
       }
-    }
-
-    void load();
+    })();
     return () => {
       cancelled = true;
     };
   }, [service, refreshKey]);
 
+  const conflicted = files.filter((f) => f.status === "conflicted");
   const untracked = files.filter((f) => f.status === "untracked");
-  const modified = files.filter(
-    (f) =>
-      f.status === "modified" ||
-      f.status === "added" ||
-      f.status === "deleted" ||
-      f.status === "renamed"
+  const modified = files.filter((f) =>
+    ["modified", "added", "deleted", "renamed"].includes(f.status)
   );
   const staged = files.filter((f) => f.status === "staged");
 
-  async function handleFileClick(file: TrackedFile) {
-    setError(null);
+  async function stageFiles(paths: string[]) {
+    if (paths.length === 0) return;
     setLoading(true);
+    setError(null);
     try {
-      if (file.status === "staged") {
-        await service.unstage([file.path]);
-      } else {
-        await service.stage([file.path]);
-      }
+      await service.stage(paths);
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -238,9 +245,29 @@ export function FileTracker() {
     }
   }
 
-  async function handleCommit() {
-    setError(null);
+  async function unstageFiles(paths: string[]) {
+    if (paths.length === 0) return;
     setLoading(true);
+    setError(null);
+    try {
+      await service.unstage(paths);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFileAction(file: TrackedFile) {
+    if (file.status === "conflicted") return;
+    if (file.status === "staged") await unstageFiles([file.path]);
+    else await stageFiles([file.path]);
+  }
+
+  async function handleCommit() {
+    setLoading(true);
+    setError(null);
     try {
       await service.commit(message);
       setMessage("");
@@ -256,67 +283,87 @@ export function FileTracker() {
 
   return (
     <div style={shell}>
-      <h2 style={title}>Working tree</h2>
+      <h2
+        style={{
+          margin: "0 0 0.35rem",
+          fontFamily: t.fontDisplay,
+          color: t.yellow,
+          fontSize: "1.3rem",
+        }}
+      >
+        Working tree
+      </h2>
+      <p style={{ margin: "0 0 1rem", fontSize: "0.8rem", color: t.textMuted }}>
+        Sin seguimiento / modificados → Stage → Commit. Usá los botones amarillos.
+      </p>
 
       {error && (
-        <p
-          style={{
-            color: c.danger,
-            margin: "0 0 0.9rem",
-            padding: "0.55rem 0",
-            borderTop: `1px solid ${c.danger}33`,
-            borderBottom: `1px solid ${c.danger}33`,
-            fontSize: "0.88rem",
-          }}
-          role="alert"
-        >
+        <p role="alert" style={{ color: t.danger, fontSize: "0.9rem" }}>
           {error}
         </p>
       )}
 
-      <FileSection
+      <Section
+        title="Conflictos"
+        files={conflicted}
+        empty="Sin conflictos"
+        onAction={handleFileAction}
+        onDiff={(f) => setDiffPath(f.path)}
+        disabled={loading}
+      />
+      <Section
         title="Sin seguimiento"
         files={untracked}
-        emptyText="Vacío"
-        onFileClick={handleFileClick}
+        empty="Vacío"
+        bulkLabel="Stage todos"
+        onBulk={() => void stageFiles(untracked.map((f) => f.path))}
+        onAction={handleFileAction}
+        onDiff={(f) => setDiffPath(f.path)}
+        disabled={loading}
       />
-      <FileSection
+      <Section
         title="Modificados"
         files={modified}
-        emptyText="Sin cambios"
-        onFileClick={handleFileClick}
+        empty="Sin cambios"
+        bulkLabel="Stage todos"
+        onBulk={() => void stageFiles(modified.map((f) => f.path))}
+        onAction={handleFileAction}
+        onDiff={(f) => setDiffPath(f.path)}
+        disabled={loading}
       />
-      <FileSection
+      <Section
         title="En stage"
         files={staged}
-        emptyText="Nada en stage"
-        onFileClick={handleFileClick}
+        empty="Nada en stage"
+        bulkLabel="Quitar todos"
+        onBulk={() => void unstageFiles(staged.map((f) => f.path))}
+        onAction={handleFileAction}
+        onDiff={(f) => setDiffPath(f.path)}
+        disabled={loading}
       />
+
+      <DiffViewer path={diffPath} onClose={() => setDiffPath(null)} />
 
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "1fr auto",
-          gap: "0.55rem",
-          marginTop: "0.5rem",
-          paddingTop: "1rem",
-          borderTop: `2px solid ${c.yellow}`,
+          gap: "0.5rem",
+          marginTop: "0.75rem",
+          paddingTop: "0.85rem",
+          borderTop: `2px solid ${t.yellow}`,
         }}
       >
         <input
-          type="text"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Mensaje de commit"
           disabled={loading || staged.length === 0}
           style={{
-            width: "100%",
-            padding: "0.7rem 0.8rem",
-            border: `1px solid ${c.line}`,
-            background: c.mist,
-            fontFamily: "inherit",
-            fontSize: "0.92rem",
-            outline: "none",
+            padding: "0.65rem",
+            background: t.bg,
+            border: `1px solid ${t.lineSoft}`,
+            color: t.text,
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && canCommit) void handleCommit();
@@ -324,19 +371,16 @@ export function FileTracker() {
         />
         <button
           type="button"
-          onClick={() => void handleCommit()}
           disabled={!canCommit}
+          onClick={() => void handleCommit()}
           style={{
-            padding: "0.7rem 1.2rem",
             border: "none",
-            fontFamily: "inherit",
+            background: t.yellow,
+            color: "#0a0a0a",
             fontWeight: 700,
-            fontSize: "0.88rem",
-            letterSpacing: "0.02em",
+            padding: "0.65rem 1rem",
             cursor: canCommit ? "pointer" : "not-allowed",
             opacity: canCommit ? 1 : 0.4,
-            background: c.yellow,
-            color: c.ink,
           }}
         >
           Commit

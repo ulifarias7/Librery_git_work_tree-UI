@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Branch, CommitNode } from "@librery/git-core";
 import { useGit } from "./hooks/useGit.js";
+import { theme as t } from "./theme.js";
 
 interface ContextMenuProps {
   commit: CommitNode;
@@ -14,11 +15,13 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
   const [mergeSource, setMergeSource] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmCheckout, setConfirmCheckout] = useState(false);
 
   useEffect(() => {
     setBranchName("");
     setMergeSource("");
     setError(null);
+    setConfirmCheckout(false);
   }, [commit.hash]);
 
   async function run(action: () => Promise<void>) {
@@ -42,11 +45,11 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
       style={{
         marginTop: "0.85rem",
         padding: "1rem",
-        background: "rgba(255,255,255,0.95)",
-        border: "1px solid rgba(8, 74, 140, 0.14)",
-        borderLeft: "3px solid #ffc933",
-        fontFamily: '"Outfit", system-ui, sans-serif',
-        color: "#071525",
+        background: t.bgElevated,
+        border: `1px solid ${t.line}`,
+        borderLeft: `3px solid ${t.yellow}`,
+        fontFamily: t.fontBody,
+        color: t.text,
       }}
       role="dialog"
       aria-label="Acciones del commit"
@@ -65,89 +68,40 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
               fontSize: "0.68rem",
               letterSpacing: "0.12em",
               textTransform: "uppercase",
-              color: "#0b6bcb",
+              color: t.yellow,
               fontWeight: 700,
             }}
           >
             Commit seleccionado
           </div>
-          <div
-            style={{
-              fontFamily: '"Syne", sans-serif',
-              fontWeight: 700,
-              fontSize: "1rem",
-            }}
-          >
+          <div style={{ fontFamily: t.fontDisplay, fontWeight: 700 }}>
             {commit.shortHash}{" "}
-            <span style={{ fontWeight: 500, color: "#1e3a5f" }}>
+            <span style={{ fontWeight: 500, color: t.textMuted }}>
               {commit.message}
             </span>
           </div>
-          {commit.refs.length > 0 && (
-            <div style={{ fontSize: "0.8rem", color: "#1e3a5f", marginTop: 4 }}>
-              refs: {commit.refs.join(", ")}
-            </div>
-          )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={busy}
-          style={{
-            border: "1px solid rgba(8, 74, 140, 0.2)",
-            background: "transparent",
-            padding: "0.35rem 0.6rem",
-            cursor: "pointer",
-            height: "fit-content",
-          }}
-        >
+        <button type="button" onClick={onClose} disabled={busy} style={btnGhost}>
           Cerrar
         </button>
       </div>
 
       {error && (
-        <p
-          role="alert"
-          style={{
-            color: "#c81e4a",
-            fontSize: "0.85rem",
-            margin: "0 0 0.75rem",
-          }}
-        >
+        <p role="alert" style={{ color: t.danger, fontSize: "0.85rem" }}>
           {error}
         </p>
       )}
 
-      <div
-        style={{
-          display: "grid",
-          gap: "0.75rem",
-        }}
-      >
+      <div style={{ display: "grid", gap: "0.75rem" }}>
         <label style={{ display: "grid", gap: "0.35rem" }}>
-          <span
-            style={{
-              fontSize: "0.7rem",
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#084a8c",
-            }}
-          >
-            Crear rama aquí
-          </span>
+          <span style={labelStyle}>Crear rama aquí</span>
           <div style={{ display: "flex", gap: "0.4rem" }}>
             <input
-              type="text"
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
               placeholder="feature/nombre"
               disabled={busy}
-              style={{
-                flex: 1,
-                padding: "0.5rem 0.65rem",
-                border: "1px solid rgba(8, 74, 140, 0.2)",
-              }}
+              style={inputStyle}
             />
             <button
               type="button"
@@ -157,14 +111,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                   service.createBranch(branchName.trim(), commit.hash)
                 )
               }
-              style={{
-                padding: "0.5rem 0.85rem",
-                border: "none",
-                background: "#ffc933",
-                fontWeight: 700,
-                cursor: "pointer",
-                opacity: busy || !branchName.trim() ? 0.4 : 1,
-              }}
+              style={btnYellow}
             >
               Crear
             </button>
@@ -174,18 +121,18 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => void run(() => service.checkout(commit.hash))}
-          style={{
-            padding: "0.55rem 0.85rem",
-            border: "none",
-            background: "#084a8c",
-            color: "#fff",
-            fontWeight: 600,
-            cursor: "pointer",
-            textAlign: "left",
+          onClick={() => {
+            if (!confirmCheckout) {
+              setConfirmCheckout(true);
+              return;
+            }
+            void run(() => service.checkout(commit.hash));
           }}
+          style={btnPrimary}
         >
-          Checkout este commit
+          {confirmCheckout
+            ? "Confirmar checkout (detached HEAD)"
+            : "Checkout este commit"}
         </button>
 
         {commit.refs.length > 0 && (
@@ -196,15 +143,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                 type="button"
                 disabled={busy}
                 onClick={() => void run(() => service.checkout(ref))}
-                style={{
-                  padding: "0.35rem 0.65rem",
-                  border: "1px solid #4fc3f7",
-                  background: "#dff4ff",
-                  color: "#084a8c",
-                  fontWeight: 600,
-                  fontSize: "0.8rem",
-                  cursor: "pointer",
-                }}
+                style={btnGhost}
               >
                 Checkout {ref}
               </button>
@@ -213,27 +152,13 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
         )}
 
         <label style={{ display: "grid", gap: "0.35rem" }}>
-          <span
-            style={{
-              fontSize: "0.7rem",
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#084a8c",
-            }}
-          >
-            Merge desde…
-          </span>
+          <span style={labelStyle}>Merge desde…</span>
           <div style={{ display: "flex", gap: "0.4rem" }}>
             <select
               value={mergeSource}
               onChange={(e) => setMergeSource(e.target.value)}
               disabled={busy || otherBranches.length === 0}
-              style={{
-                flex: 1,
-                padding: "0.5rem 0.65rem",
-                border: "1px solid rgba(8, 74, 140, 0.2)",
-              }}
+              style={inputStyle}
             >
               <option value="">Elegir rama</option>
               {otherBranches.map((b) => (
@@ -258,15 +183,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                   }
                 })
               }
-              style={{
-                padding: "0.5rem 0.85rem",
-                border: "none",
-                background: "#0b6bcb",
-                color: "#fff",
-                fontWeight: 700,
-                cursor: "pointer",
-                opacity: busy || !mergeSource ? 0.4 : 1,
-              }}
+              style={btnYellow}
             >
               Merge
             </button>
@@ -276,3 +193,50 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
     </aside>
   );
 }
+
+const labelStyle: CSSProperties = {
+  fontSize: "0.7rem",
+  fontWeight: 700,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: t.yellow,
+};
+
+const inputStyle: CSSProperties = {
+  flex: 1,
+  padding: "0.5rem 0.65rem",
+  background: t.bg,
+  border: `1px solid ${t.lineSoft}`,
+  color: t.text,
+};
+
+const btnYellow: CSSProperties = {
+  padding: "0.5rem 0.85rem",
+  border: "none",
+  background: t.yellow,
+  color: "#0a0a0a",
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const btnPrimary: CSSProperties = {
+  padding: "0.55rem 0.85rem",
+  border: "none",
+  background: t.bgHover,
+  color: t.yellow,
+  borderBottom: `2px solid ${t.yellow}`,
+  fontWeight: 600,
+  cursor: "pointer",
+  textAlign: "left",
+};
+
+const btnGhost: CSSProperties = {
+  padding: "0.35rem 0.65rem",
+  border: `1px solid ${t.lineSoft}`,
+  background: "transparent",
+  color: t.textMuted,
+  fontWeight: 600,
+  fontSize: "0.8rem",
+  cursor: "pointer",
+  height: "fit-content",
+};

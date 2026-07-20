@@ -4,3 +4,7 @@ export { useGit } from "./hooks/useGit.js";
 export { FileTracker } from "./FileTracker.js";
 export { BranchGraph } from "./BranchGraph.js";
 export { ContextMenu } from "./ContextMenu.js";
+export { MergeDialog } from "./MergeDialog.js";
+export { DiffViewer } from "./DiffViewer.js";
+export { WorktreePanel } from "./WorktreePanel.js";
+export { theme } from "./theme.js";

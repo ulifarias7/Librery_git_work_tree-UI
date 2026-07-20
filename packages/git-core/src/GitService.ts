@@ -78,25 +78,43 @@ export class GitService implements IGitService {
   async getWorkingTree(): Promise<TrackedFile[]> {
     const status = await this.git.status();
     const files: TrackedFile[] = [];
+    const conflicted = new Set(status.conflicted);
 
-    for (const file of status.conflicted) {
-      files.push({ path: file, status: "conflicted" });
-    }
-    for (const file of status.modified) {
-      files.push({ path: file, status: "modified" });
-    }
-    for (const file of status.created) {
-      files.push({ path: file, status: "added" });
-    }
-    for (const file of status.deleted) {
-      files.push({ path: file, status: "deleted" });
-    }
-    for (const file of status.not_added) {
-      files.push({ path: file, status: "untracked" });
-    }
-    for (const file of status.staged) {
-      if (!status.conflicted.includes(file)) {
-        files.push({ path: file, status: "staged" });
+    // Usar status.files (index + working_dir): simple-git mete en
+    // `modified` también archivos ya staged (index=M, working_dir=espacio).
+    for (const entry of status.files) {
+      const { path, index, working_dir: work } = entry;
+
+      if (
+        conflicted.has(path) ||
+        index === "U" ||
+        work === "U" ||
+        index === "A" && work === "A"
+      ) {
+        files.push({ path, status: "conflicted" });
+        continue;
+      }
+
+      // Sin seguimiento: ??
+      if (index === "?" || work === "?") {
+        files.push({ path, status: "untracked" });
+        continue;
+      }
+
+      // Cambios en el índice → En stage
+      if (index !== " " && index !== "?") {
+        files.push({ path, status: "staged" });
+      }
+
+      // Cambios en el working tree (aún no staged o parciales)
+      if (work === "M" || work === "T") {
+        files.push({ path, status: "modified" });
+      } else if (work === "A") {
+        files.push({ path, status: "added" });
+      } else if (work === "D") {
+        files.push({ path, status: "deleted" });
+      } else if (work === "R" || work === "C") {
+        files.push({ path, status: "renamed" });
       }
     }
 

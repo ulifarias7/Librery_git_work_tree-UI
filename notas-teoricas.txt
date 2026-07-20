@@ -428,24 +428,29 @@ probar:
 ========
 paso 7: BranchGraph + ContextMenu HECHO
 
-deps: @gitgraph/react (solo dibuja; no ejecuta git)
+BranchGraph (visual propia SVG):
+- getCommitGraph + assignLanes; clic => ContextMenu
+- Crear rama, checkout, merge
 
-getCommitGraph mejorado:
-- git log --pretty con parents reales (%P) y decoraciones (%d)
-- parseRefs limpia "HEAD ->", "tag:", parentesis
+========
+paso 9: Fase 2 HECHO
 
-BranchGraph:
-- carga getCommitGraph + listBranches + getCurrentBranch
-- Gitgraph pinta commits en orden cronologico
-- clic en nodo => selecciona CommitNode => abre ContextMenu
+- getDiff + DiffViewer (botón Diff en FileTracker)
+- MergeDialog: elegir rama, merge, listar conflictos, abortar
+- fetch / pull / push (push pide confirmación doble)
+- BranchGraph: "Cargar más" (paginación del límite)
+- ContextMenu: doble confirmación en checkout
 
-ContextMenu acciones:
-- Crear rama aqui => createBranch(name, commit.hash)
-- Checkout este commit => checkout(hash)  (detached HEAD)
-- Checkout ref (si el commit tiene refs)
-- Merge desde… => merge(otraRama) en la rama actual
+========
+paso 10: Worktrees HECHO
 
-playground: <BranchGraph /> al lado de <FileTracker />
+- tipos Worktree + listWorktrees / addWorktree / removeWorktree en GitService
+- WorktreePanel en la UI (crear, abrir, eliminar con confirmación)
+- playground: Abrir worktree cambia repoPath del GitProvider
 
-nota: el grafo MVP es lineal sobre la rama actual + tags de refs;
-topologia completa de merges multi-rama se puede enriquecer despues.
+tema UI: negro + degradés + acentos amarillos (styles.css + theme.ts)
+
+como correr:
+  pnpm install
+  pnpm build
+  pnpm dev
