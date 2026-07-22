@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   FileTracker,
   BranchGraph,
+  BranchFlow,
+  BranchExplorer,
   GitProvider,
   useGit,
   MergeDialog,
@@ -10,6 +12,16 @@ import {
 import { ApiGitService } from "./ApiGitService";
 import "./styles.css";
 
+type SectionId = "flujo" | "ramas" | "grafo" | "archivos" | "worktrees";
+
+const SECTIONS: { id: SectionId; label: string }[] = [
+  { id: "flujo", label: "Flujo de ramas" },
+  { id: "ramas", label: "Directorio de ramas" },
+  { id: "grafo", label: "Árbol y commits" },
+  { id: "archivos", label: "Working tree" },
+  { id: "worktrees", label: "Worktrees" },
+];
+
 const DEFAULT_REPO =
   "C:/Users/ACER/Desktop/proyectos/Librery_git_work_tree";
 
@@ -17,7 +29,7 @@ function createService(repoPath: string) {
   return new ApiGitService(repoPath);
 }
 
-function Header({ onOpenMerge }: { onOpenMerge: () => void }) {
+function Toolbar({ onOpenMerge }: { onOpenMerge: () => void }) {
   const { service, refresh, refreshKey } = useGit();
   const [branch, setBranch] = useState("…");
   const [isRepo, setIsRepo] = useState<boolean | null>(null);
@@ -71,63 +83,33 @@ function Header({ onOpenMerge }: { onOpenMerge: () => void }) {
   }
 
   return (
-    <header className="header-bar">
-      <div className="header-meta">
-        <span className="label">Rama activa</span>
-        <span className="branch">{branch}</span>
+    <header className="toolbar">
+      <div className="toolbar-branch">
+        <span className="label">Rama</span>
+        <strong>{branch}</strong>
+        <span className={`pill ${isRepo === false ? "bad" : ""}`}>
+          {isRepo === null ? "…" : isRepo ? "OK" : "No git"}
+        </span>
       </div>
-      <div className={`header-status ${isRepo === false ? "is-bad" : ""}`}>
-        <span className="dot" aria-hidden />
-        {isRepo === null
-          ? "Comprobando…"
-          : isRepo
-            ? "Repositorio válido"
-            : "No es un repositorio Git"}
-      </div>
-      <div className="remote-actions" style={{ marginLeft: "auto" }}>
-        <button
-          type="button"
-          className="btn btn-ghost-dark"
-          disabled={busy}
-          onClick={onOpenMerge}
-        >
-          Merge…
+      <div className="toolbar-actions">
+        <button type="button" className="btn btn-ghost-dark" disabled={busy} onClick={onOpenMerge}>
+          Merge
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost-dark"
-          disabled={busy}
-          onClick={() => void remote("fetch")}
-        >
+        <button type="button" className="btn btn-ghost-dark" disabled={busy} onClick={() => void remote("fetch")}>
           Fetch
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost-dark"
-          disabled={busy}
-          onClick={() => void remote("pull")}
-        >
+        <button type="button" className="btn btn-ghost-dark" disabled={busy} onClick={() => void remote("pull")}>
           Pull
         </button>
-        <button
-          type="button"
-          className="btn btn-quiet"
-          disabled={busy}
-          onClick={() => void remote("push")}
-        >
+        <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void remote("push")}>
           {confirmPush ? "Confirmar push" : "Push"}
         </button>
-        <button
-          type="button"
-          className="btn btn-quiet"
-          onClick={refresh}
-          disabled={busy}
-        >
+        <button type="button" className="btn btn-quiet" disabled={busy} onClick={refresh}>
           Actualizar
         </button>
       </div>
       {error && (
-        <p className="error" role="alert">
+        <p className="toolbar-error" role="alert">
           {error}
         </p>
       )}
@@ -149,9 +131,10 @@ function PlaygroundBody({
   onOpenWorktree: (path: string) => void;
 }) {
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [section, setSection] = useState<SectionId>("flujo");
 
   return (
-    <>
+    <div className="workspace">
       <div className="repo-panel">
         <label htmlFor="repo-path">Repo</label>
         <input
@@ -168,19 +151,42 @@ function PlaygroundBody({
           Abrir
         </button>
       </div>
-      <Header onOpenMerge={() => setMergeOpen(true)} />
+
+      <Toolbar onOpenMerge={() => setMergeOpen(true)} />
       <MergeDialog open={mergeOpen} onClose={() => setMergeOpen(false)} />
-      <div className="layout-grid">
-        <BranchGraph />
-        <div className="layout-side">
-          <FileTracker />
+
+      <nav className="tabs" aria-label="Secciones">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`tab ${section === s.id ? "active" : ""}`}
+            onClick={() => setSection(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="section">
+        {section === "flujo" && <BranchFlow />}
+        {section === "ramas" && (
+          <BranchExplorer
+            currentRepoPath={repoPath}
+            onOpenDirectory={onOpenWorktree}
+          />
+        )}
+        {section === "grafo" && <BranchGraph />}
+        {section === "archivos" && <FileTracker />}
+        {section === "worktrees" && (
           <WorktreePanel
             currentRepoPath={repoPath}
             onOpenWorktree={onOpenWorktree}
+            defaultOpen
           />
-        </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -206,10 +212,7 @@ export function App() {
             Git <span>UI</span>
           </h1>
         </div>
-        <p className="app-lead">
-          Grafo, archivos, merge, remoto y worktrees — todo con mouse sobre un
-          repo local.
-        </p>
+        <p className="app-lead">Ramas, directorios, grafo y archivos en un solo lugar.</p>
       </header>
 
       <GitProvider

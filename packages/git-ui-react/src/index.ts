@@ -7,4 +7,8 @@ export { ContextMenu } from "./ContextMenu.js";
 export { MergeDialog } from "./MergeDialog.js";
 export { DiffViewer } from "./DiffViewer.js";
 export { WorktreePanel } from "./WorktreePanel.js";
+export { BranchTree } from "./BranchTree.js";
+export { BranchFlow } from "./BranchFlow.js";
+export { BranchExplorer } from "./BranchExplorer.js";
+export { AgentFlowPanel } from "./AgentFlowPanel.js";
 export { theme } from "./theme.js";

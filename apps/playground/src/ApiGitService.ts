@@ -39,8 +39,8 @@ export class ApiGitService implements IGitService {
   getWorkingTree(): Promise<TrackedFile[]> {
     return this.call("getWorkingTree");
   }
-  getCommitGraph(limit = 100): Promise<CommitNode[]> {
-    return this.call("getCommitGraph", [limit]);
+  getCommitGraph(limit = 100, ref?: string): Promise<CommitNode[]> {
+    return this.call("getCommitGraph", ref ? [limit, ref] : [limit]);
   }
   stage(files: string[]): Promise<void> {
     return this.call("stage", [files]);

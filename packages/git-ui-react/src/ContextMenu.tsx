@@ -136,18 +136,21 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
         </button>
 
         {commit.refs.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-            {commit.refs.map((ref) => (
-              <button
-                key={ref}
-                type="button"
-                disabled={busy}
-                onClick={() => void run(() => service.checkout(ref))}
-                style={btnGhost}
-              >
-                Checkout {ref}
-              </button>
-            ))}
+          <div style={{ display: "grid", gap: "0.35rem" }}>
+            <span style={labelStyle}>Ir a rama (checkout)</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
+              {commit.refs.map((ref) => (
+                <button
+                  key={ref}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(() => service.checkout(ref))}
+                  style={btnYellow}
+                >
+                  → {ref}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

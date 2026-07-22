@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Branch, CommitNode } from "@librery/git-core";
 import { useGit } from "./hooks/useGit.js";
 import { ContextMenu } from "./ContextMenu.js";
+import { BranchTree } from "./BranchTree.js";
 import { theme as t } from "./theme.js";
 
 const LANE_COLORS = ["#ffc933", "#e6a800", "#f5d76e", "#a3a3a3", "#737373"];
@@ -12,6 +13,11 @@ const PAD_Y = 18;
 
 interface LaneCommit extends CommitNode {
   lane: number;
+}
+
+function localBranchRefs(commit: CommitNode, branches: Branch[]): string[] {
+  const names = new Set(branches.map((b) => b.name));
+  return commit.refs.filter((r) => names.has(r));
 }
 
 function assignLanes(commitsNewestFirst: CommitNode[]): LaneCommit[] {
@@ -66,6 +72,7 @@ function GraphCanvas({
           const x = PAD_X + commit.lane * COL_W;
           const y = PAD_Y + i * ROW_H + ROW_H / 2;
           const color = LANE_COLORS[commit.lane % LANE_COLORS.length];
+          const isMerge = commit.parents.length > 1;
           const lines = commit.parents.map((parentHash) => {
             const pi = hashIndex.get(parentHash);
             if (pi === undefined) return null;
@@ -78,7 +85,7 @@ function GraphCanvas({
                 d={`M ${x} ${y} C ${x} ${(y + y2) / 2}, ${x2} ${(y + y2) / 2}, ${x2} ${y2}`}
                 fill="none"
                 stroke={LANE_COLORS[parent.lane % LANE_COLORS.length]}
-                strokeWidth={2.5}
+                strokeWidth={isMerge ? 3 : 2.5}
                 strokeLinecap="round"
               />
             );
@@ -90,10 +97,10 @@ function GraphCanvas({
               <circle
                 cx={x}
                 cy={y}
-                r={selected ? 7 : 5.5}
+                r={selected ? 7 : isMerge ? 6.5 : 5.5}
                 fill={color}
-                stroke={selected ? "#fff" : "#0a0a0a"}
-                strokeWidth={selected ? 2.5 : 2}
+                stroke={selected ? "#fff" : isMerge ? t.yellow : "#0a0a0a"}
+                strokeWidth={selected ? 2.5 : isMerge ? 2.5 : 2}
                 style={{ cursor: "pointer" }}
                 onClick={() => onSelect(commit)}
               />
@@ -142,6 +149,7 @@ function GraphCanvas({
                 }}
               >
                 {commit.message}
+                {commit.parents.length > 1 ? " · merge" : ""}
               </span>
               <span style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
                 {commit.refs.map((ref) => (
@@ -168,13 +176,15 @@ function GraphCanvas({
 }
 
 export function BranchGraph({ initialLimit = 40 }: { initialLimit?: number }) {
-  const { service, refreshKey } = useGit();
+  const { service, refreshKey, refresh } = useGit();
   const [limit, setLimit] = useState(initialLimit);
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const [commits, setCommits] = useState<CommitNode[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [selected, setSelected] = useState<CommitNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,7 +192,7 @@ export function BranchGraph({ initialLimit = 40 }: { initialLimit?: number }) {
       setLoading(true);
       try {
         const [graph, branchList] = await Promise.all([
-          service.getCommitGraph(limit),
+          service.getCommitGraph(limit, selectedBranch ?? undefined),
           service.listBranches(),
         ]);
         if (cancelled) return;
@@ -202,9 +212,36 @@ export function BranchGraph({ initialLimit = 40 }: { initialLimit?: number }) {
     return () => {
       cancelled = true;
     };
-  }, [service, refreshKey, limit]);
+  }, [service, refreshKey, limit, selectedBranch]);
 
   const laneCommits = useMemo(() => assignLanes(commits), [commits]);
+
+  async function handleSelectCommit(commit: CommitNode) {
+    setSelected(commit);
+    const refs = localBranchRefs(commit, branches);
+    if (refs.length === 0 || switching) return;
+
+    const target = refs[0];
+    const current = branches.find((b) => b.current)?.name;
+    if (target === current) return;
+
+    setSwitching(true);
+    setError(null);
+    try {
+      await service.checkout(target);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  function handleSelectBranch(name: string | null) {
+    setSelectedBranch(name);
+    setLimit(initialLimit);
+    setSelected(null);
+  }
 
   return (
     <section
@@ -229,8 +266,10 @@ export function BranchGraph({ initialLimit = 40 }: { initialLimit?: number }) {
       >
         Grafo de ramas
       </h2>
-      <p style={{ margin: "0 0 0.85rem", fontSize: "0.82rem", color: t.textMuted }}>
-        Clic en un commit · mostrando {commits.length} commits
+      <p style={{ margin: "0 0 0.6rem", fontSize: "0.78rem", color: t.textMuted }}>
+        Elegí una rama a la izquierda · {commits.length} commits
+        {selectedBranch ? ` en ${selectedBranch}` : " (todas)"}
+        {switching ? " · cambiando…" : ""}
       </p>
 
       {loading && <p style={{ color: t.textMuted }}>Cargando…</p>}
@@ -239,35 +278,55 @@ export function BranchGraph({ initialLimit = 40 }: { initialLimit?: number }) {
           {error}
         </p>
       )}
-      {!loading && laneCommits.length === 0 && (
-        <p style={{ color: t.textMuted }}>No hay commits.</p>
-      )}
-      {!loading && laneCommits.length > 0 && (
-        <div style={{ overflowX: "auto", maxHeight: 480, overflowY: "auto" }}>
-          <GraphCanvas
-            commits={laneCommits}
-            selectedHash={selected?.hash ?? null}
-            onSelect={setSelected}
-          />
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(160px, 220px) minmax(0, 1fr)",
+          gap: "0.65rem",
+          alignItems: "stretch",
+        }}
+      >
+        <BranchTree
+          branches={branches}
+          selectedBranch={selectedBranch}
+          onSelectBranch={handleSelectBranch}
+        />
+
+        <div>
+          {!loading && laneCommits.length === 0 && (
+            <p style={{ color: t.textMuted }}>No hay commits en esta vista.</p>
+          )}
+          {!loading && laneCommits.length > 0 && (
+            <div className="panel-scroll graph-scroll">
+              <GraphCanvas
+                commits={laneCommits}
+                selectedHash={selected?.hash ?? null}
+                onSelect={(c) => void handleSelectCommit(c)}
+              />
+            </div>
+          )}
+          {!loading && commits.length >= limit && (
+            <button
+              type="button"
+              onClick={() => setLimit((n) => n + 40)}
+              style={{
+                marginTop: "0.65rem",
+                border: `1px solid ${t.yellow}`,
+                background: "transparent",
+                color: t.yellow,
+                padding: "0.4rem 0.75rem",
+                cursor: "pointer",
+                fontWeight: 600,
+                fontSize: "0.8rem",
+              }}
+            >
+              Cargar más (+40)
+            </button>
+          )}
         </div>
-      )}
-      {!loading && commits.length >= limit && (
-        <button
-          type="button"
-          onClick={() => setLimit((n) => n + 40)}
-          style={{
-            marginTop: "0.75rem",
-            border: `1px solid ${t.yellow}`,
-            background: "transparent",
-            color: t.yellow,
-            padding: "0.45rem 0.85rem",
-            cursor: "pointer",
-            fontWeight: 600,
-          }}
-        >
-          Cargar más (+40)
-        </button>
-      )}
+      </div>
+
       {selected && (
         <ContextMenu
           commit={selected}

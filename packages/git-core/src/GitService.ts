@@ -121,13 +121,14 @@ export class GitService implements IGitService {
     return files;
   }
 
-  async getCommitGraph(limit = 100): Promise<CommitNode[]> {
-    const raw = await this.git.raw([
+  async getCommitGraph(limit = 100, ref?: string): Promise<CommitNode[]> {
+    const args = [
       "log",
       `--max-count=${String(limit)}`,
-      "--all",
+      ...(ref ? [ref] : ["--all"]),
       "--pretty=format:%H%x00%h%x00%s%x00%an%x00%aI%x00%P%x00%d",
-    ]);
+    ];
+    const raw = await this.git.raw(args);
 
     if (!raw.trim()) return [];
 

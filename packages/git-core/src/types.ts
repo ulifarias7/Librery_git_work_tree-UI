@@ -59,7 +59,7 @@ export interface IGitService {
   getCurrentBranch(): Promise<string>;
   listBranches(): Promise<Branch[]>;
   getWorkingTree(): Promise<TrackedFile[]>;
-  getCommitGraph(limit?: number): Promise<CommitNode[]>;
+  getCommitGraph(limit?: number, ref?: string): Promise<CommitNode[]>;
   stage(files: string[]): Promise<void>;
   unstage(files: string[]): Promise<void>;
   commit(message: string): Promise<void>;
