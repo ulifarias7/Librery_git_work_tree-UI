@@ -15,6 +15,8 @@ type GitMethod =
   | "checkout"
   | "merge"
   | "getDiff"
+  | "getBranchDiff"
+  | "setLocalIdentity"
   | "getConflicts"
   | "abortMerge"
   | "fetch"

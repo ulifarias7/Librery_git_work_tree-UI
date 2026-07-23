@@ -65,7 +65,7 @@ export function BranchExplorer({
           service.listWorktrees(),
         ]);
         if (cancelled) return;
-        setBranches(b);
+        setBranches(b.filter((br) => !br.isRemote));
         setWorktrees(w);
         setError(null);
       } catch (err) {
@@ -149,14 +149,14 @@ export function BranchExplorer({
                 key={row.branch}
                 style={{
                   ...rowStyle,
-                  background: row.current ? t.yellowSoft : "transparent",
+                  background: row.current ? t.accentSoft : "transparent",
                   borderLeft: row.current
-                    ? `3px solid ${t.yellow}`
+                    ? `3px solid ${t.accent}`
                     : "3px solid transparent",
                 }}
               >
                 <div style={cellBranch}>
-                  <strong style={{ color: row.current ? t.yellow : t.text }}>
+                  <strong style={{ color: row.current ? t.accent : t.text }}>
                     {row.branch}
                   </strong>
                   {row.current && (
@@ -224,7 +224,7 @@ const shell: CSSProperties = {
   fontFamily: t.fontBody,
   background: t.bgPanel,
   border: `1px solid ${t.line}`,
-  borderTop: `3px solid ${t.yellow}`,
+  borderTop: `3px solid ${t.accent}`,
   padding: "1rem 1.1rem 1.1rem",
   color: t.text,
 };
@@ -242,7 +242,7 @@ const title: CSSProperties = {
   margin: 0,
   fontFamily: t.fontDisplay,
   fontSize: "1.15rem",
-  color: t.yellow,
+  color: t.accent,
 };
 
 const hint: CSSProperties = {
@@ -309,13 +309,13 @@ const badge: CSSProperties = {
   fontWeight: 700,
   textTransform: "uppercase",
   padding: "0.1rem 0.35rem",
-  background: t.yellow,
-  color: "#0a0a0a",
+  background: t.accent,
+  color: "#fff",
 };
 
 const cellCommit: CSSProperties = {
   fontSize: "0.78rem",
-  color: t.yellow,
+  color: t.accent,
 };
 
 const cellDirs: CSSProperties = {
@@ -346,8 +346,8 @@ const cellActions: CSSProperties = {
 
 const btnAction: CSSProperties = {
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  background: t.accent,
+  color: "#fff",
   fontWeight: 700,
   fontSize: "0.7rem",
   padding: "0.3rem 0.5rem",
@@ -357,7 +357,7 @@ const btnAction: CSSProperties = {
 const btnGhost: CSSProperties = {
   border: `1px solid ${t.line}`,
   background: "transparent",
-  color: t.yellow,
+  color: t.accent,
   fontSize: "0.7rem",
   padding: "0.28rem 0.45rem",
   cursor: "pointer",

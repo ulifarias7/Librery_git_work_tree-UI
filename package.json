@@ -10,5 +10,8 @@
       "typescript": "^5.4.0",
       "@librery/git-core": "workspace:*",
       "@types/node": "^20.0.0"
+    },
+    "pnpm": {
+      "onlyBuiltDependencies": ["electron"]
     }
   }

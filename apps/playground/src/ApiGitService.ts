@@ -63,6 +63,12 @@ export class ApiGitService implements IGitService {
   getDiff(path: string): Promise<string> {
     return this.call("getDiff", [path]);
   }
+  getBranchDiff(base: string, compare: string): Promise<string> {
+    return this.call("getBranchDiff", [base, compare]);
+  }
+  setLocalIdentity(name: string, email: string): Promise<void> {
+    return this.call("setLocalIdentity", [name, email]);
+  }
   getConflicts(): Promise<string[]> {
     return this.call("getConflicts");
   }
@@ -84,7 +90,7 @@ export class ApiGitService implements IGitService {
   addWorktree(
     worktreePath: string,
     branch: string,
-    options?: { createBranch?: boolean; baseRef?: string }
+    options?: { createBranch?: boolean; baseRef?: string; detach?: boolean }
   ): Promise<void> {
     return this.call("addWorktree", [worktreePath, branch, options]);
   }

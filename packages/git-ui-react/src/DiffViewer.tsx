@@ -55,7 +55,7 @@ export function DiffViewer({ path, onClose }: DiffViewerProps) {
           marginBottom: "0.5rem",
         }}
       >
-        <strong style={{ color: t.yellow, fontSize: "0.85rem" }}>{path}</strong>
+        <strong style={{ color: t.accent, fontSize: "0.85rem" }}>{path}</strong>
         <button
           type="button"
           onClick={onClose}

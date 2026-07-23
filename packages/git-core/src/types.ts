@@ -14,6 +14,14 @@ export interface Branch {
   name: string;
   current: boolean;
   commit: string;
+  /** true si es una rama de seguimiento remoto (ej. origin/main) */
+  isRemote: boolean;
+  /** rama remota que sigue (ej. origin/main), si tiene upstream configurado */
+  upstream?: string;
+  /** commits locales que el remoto no tiene todavía */
+  ahead?: number;
+  /** commits del remoto que faltan traer localmente */
+  behind?: number;
 }
 
 export type FileStatus =
@@ -67,6 +75,10 @@ export interface IGitService {
   checkout(ref: string): Promise<void>;
   merge(sourceBranch: string): Promise<MergeResult>;
   getDiff(path: string): Promise<string>;
+  /** Diff entre dos referencias (three-dot: cambios de `compare` desde que divergió de `base`). */
+  getBranchDiff(base: string, compare: string): Promise<string>;
+  /** Setea user.name/user.email locales de este repo/worktree (para atribución de commits). */
+  setLocalIdentity(name: string, email: string): Promise<void>;
   getConflicts(): Promise<string[]>;
   abortMerge(): Promise<void>;
   fetch(): Promise<void>;
@@ -76,7 +88,7 @@ export interface IGitService {
   addWorktree(
     worktreePath: string,
     branch: string,
-    options?: { createBranch?: boolean; baseRef?: string }
+    options?: { createBranch?: boolean; baseRef?: string; detach?: boolean }
   ): Promise<void>;
   removeWorktree(worktreePath: string, force?: boolean): Promise<void>;
 }

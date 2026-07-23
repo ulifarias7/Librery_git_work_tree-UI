@@ -174,7 +174,7 @@ export function BranchFlow() {
           service.getCommitGraph(400),
         ]);
         if (cancelled) return;
-        setBranches(b);
+        setBranches(b.filter((br) => !br.isRemote));
         setCommits(c);
         setError(null);
       } catch (err) {
@@ -235,7 +235,7 @@ export function BranchFlow() {
           </p>
         </div>
         <div style={legend}>
-          <span style={legendDot(t.yellow)} /> actual
+          <span style={legendDot(t.accent)} /> actual
           <span style={legendDot("#e6a800")} /> base
           <span style={legendDot("#333")} /> rama
         </div>
@@ -278,7 +278,7 @@ export function BranchFlow() {
                     key={`${e.from}->${e.to}`}
                     d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
                     fill="none"
-                    stroke={t.yellow}
+                    stroke={t.accent}
                     strokeOpacity={0.5}
                     strokeWidth={2.5}
                   />
@@ -302,13 +302,13 @@ export function BranchFlow() {
                     width: NODE_W,
                     height: NODE_H,
                     background: isCurrent
-                      ? t.yellow
+                      ? t.accent
                       : isBase
                         ? "linear-gradient(135deg, #3a2f0a, #1a1a1a)"
                         : t.bgElevated,
-                    color: isCurrent ? "#0a0a0a" : t.text,
-                    borderColor: isSelected ? "#fff" : isCurrent ? t.yellow : t.line,
-                    boxShadow: isSelected ? `0 0 0 2px ${t.yellow}` : "none",
+                    color: isCurrent ? "#fff" : t.text,
+                    borderColor: isSelected ? "#fff" : isCurrent ? t.accent : t.line,
+                    boxShadow: isSelected ? `0 0 0 2px ${t.accent}` : "none",
                   }}
                   title={node.branch.name}
                 >
@@ -316,7 +316,7 @@ export function BranchFlow() {
                   <span
                     style={{
                       fontSize: "0.62rem",
-                      color: isCurrent ? "#0a0a0a" : t.yellow,
+                      color: isCurrent ? "#fff" : t.accent,
                     }}
                   >
                     {node.branch.commit.slice(0, 7)}
@@ -360,7 +360,7 @@ export function BranchFlow() {
                   <button
                     type="button"
                     disabled={busy || !newName.trim()}
-                    style={cardYellow}
+                    style={cardaccent}
                     onClick={() =>
                       void run(
                         `Rama ${newName.trim()} creada desde ${selectedNode.branch.name}`,
@@ -423,7 +423,7 @@ export function BranchFlow() {
 const shell: CSSProperties = {
   background: t.bgPanel,
   border: `1px solid ${t.line}`,
-  borderTop: `3px solid ${t.yellow}`,
+  borderTop: `3px solid ${t.accent}`,
   padding: "1.1rem 1rem 1.25rem",
   fontFamily: t.fontBody,
   color: t.text,
@@ -442,7 +442,7 @@ const title: CSSProperties = {
   margin: 0,
   fontFamily: t.fontDisplay,
   fontSize: "1.3rem",
-  color: t.yellow,
+  color: t.accent,
 };
 
 const hint: CSSProperties = {
@@ -503,14 +503,14 @@ const card: CSSProperties = {
   padding: "0.7rem",
   background: t.bgElevated,
   border: `1px solid ${t.line}`,
-  borderLeft: `3px solid ${t.yellow}`,
+  borderLeft: `3px solid ${t.accent}`,
   boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
 };
 
 const cardTitle: CSSProperties = {
   fontFamily: t.fontDisplay,
   fontWeight: 700,
-  color: t.yellow,
+  color: t.accent,
   fontSize: "0.95rem",
   wordBreak: "break-all",
 };
@@ -518,8 +518,8 @@ const cardTitle: CSSProperties = {
 const cardPrimary: CSSProperties = {
   border: "none",
   background: t.bgHover,
-  color: t.yellow,
-  borderBottom: `2px solid ${t.yellow}`,
+  color: t.accent,
+  borderBottom: `2px solid ${t.accent}`,
   fontWeight: 700,
   fontSize: "0.8rem",
   padding: "0.5rem",
@@ -534,10 +534,10 @@ const cardInput: CSSProperties = {
   fontSize: "0.8rem",
 };
 
-const cardYellow: CSSProperties = {
+const cardaccent: CSSProperties = {
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  background: t.accent,
+  color: "#fff",
   fontWeight: 700,
   fontSize: "0.8rem",
   padding: "0.45rem",
@@ -547,7 +547,7 @@ const cardYellow: CSSProperties = {
 const cardGhost: CSSProperties = {
   border: `1px solid ${t.line}`,
   background: "transparent",
-  color: t.yellow,
+  color: t.accent,
   fontSize: "0.8rem",
   padding: "0.4rem",
   cursor: "pointer",

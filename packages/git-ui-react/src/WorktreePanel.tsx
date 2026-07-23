@@ -12,7 +12,7 @@ interface WorktreePanelProps {
 /** Formulario compacto para crear worktrees (el listado está en BranchExplorer). */
 export function WorktreePanel({
   currentRepoPath: _currentRepoPath,
-  onOpenWorktree: _onOpenWorktree,
+  onOpenWorktree,
   defaultOpen = false,
 }: WorktreePanelProps) {
   const { service, refresh, refreshKey } = useGit();
@@ -84,7 +84,17 @@ export function WorktreePanel({
   return (
     <section style={shell}>
       <button type="button" style={toggle} onClick={() => setOpen((v) => !v)}>
-        <span style={{ color: t.yellow, fontWeight: 700 }}>Worktrees</span>
+        <span
+          style={{
+            color: t.textMuted,
+            fontWeight: 700,
+            fontSize: "0.72rem",
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+          }}
+        >
+          Espacios
+        </span>
         <span style={{ color: t.textMuted, fontSize: "0.8rem" }}>
           {trees.length} activos · {open ? "ocultar" : "gestionar"}
         </span>
@@ -102,15 +112,39 @@ export function WorktreePanel({
             <ul style={{ listStyle: "none", margin: "0 0 0.75rem", padding: 0 }}>
               {extras.map((wt) => (
                 <li key={wt.path} style={extraRow}>
-                  <span style={{ color: t.yellow }}>{wt.branch}</span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void remove(wt.path)}
-                    style={btnGhost}
-                  >
-                    {confirmRemove === wt.path ? "Confirmar" : "Eliminar"}
-                  </button>
+                  <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                    <span style={{ color: t.accent }}>{wt.branch}</span>
+                    <span
+                      style={{
+                        color: t.textMuted,
+                        fontSize: "0.7rem",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={wt.path}
+                    >
+                      {wt.path}
+                    </span>
+                  </span>
+                  <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onOpenWorktree(wt.path)}
+                      style={btnGhost}
+                    >
+                      Abrir
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void remove(wt.path)}
+                      style={btnGhost}
+                    >
+                      {confirmRemove === wt.path ? "Confirmar" : "Eliminar"}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -149,9 +183,9 @@ export function WorktreePanel({
               type="button"
               disabled={busy || !path.trim() || !branch.trim()}
               onClick={() => void add()}
-              style={btnYellow}
+              style={btnAccent}
             >
-              Crear worktree
+              + Nuevo espacio
             </button>
           </div>
         </div>
@@ -163,7 +197,8 @@ export function WorktreePanel({
 const shell: CSSProperties = {
   background: t.bgPanel,
   border: `1px solid ${t.lineSoft}`,
-  padding: "0.65rem 0.85rem",
+  borderRadius: "10px",
+  padding: "0.75rem 0.85rem",
   color: t.text,
   fontFamily: t.fontBody,
 };
@@ -195,20 +230,23 @@ const inputStyle: CSSProperties = {
   padding: "0.45rem 0.6rem",
   background: t.bg,
   border: `1px solid ${t.lineSoft}`,
+  borderRadius: "8px",
   color: t.text,
 };
 
-const btnYellow: CSSProperties = {
+const btnAccent: CSSProperties = {
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  borderRadius: "8px",
+  background: t.accentDeep,
+  color: "#fff",
   fontWeight: 700,
-  padding: "0.45rem 0.75rem",
+  padding: "0.5rem 0.85rem",
   cursor: "pointer",
 };
 
 const btnGhost: CSSProperties = {
   border: `1px solid ${t.lineSoft}`,
+  borderRadius: "6px",
   background: "transparent",
   color: t.textMuted,
   padding: "0.3rem 0.55rem",

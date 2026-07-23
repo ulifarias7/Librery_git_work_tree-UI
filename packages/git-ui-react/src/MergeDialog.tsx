@@ -16,6 +16,8 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [currentBranch, setCurrentBranch] = useState<string | null>(null);
+
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -23,7 +25,8 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
       try {
         const list = await service.listBranches();
         if (!cancelled) {
-          setBranches(list.filter((b) => !b.current));
+          setBranches(list.filter((b) => !b.current && !b.isRemote));
+          setCurrentBranch(list.find((b) => b.current)?.name ?? null);
           setSource("");
           setResult(null);
           setError(null);
@@ -90,8 +93,8 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
         style={{
           width: "min(420px, 100%)",
           background: t.bgElevated,
-          border: `1px solid ${t.line}`,
-          borderTop: `3px solid ${t.yellow}`,
+          border: `1px solid ${t.lineSoft}`,
+          borderRadius: "12px",
           padding: "1.25rem",
           color: t.text,
           fontFamily: t.fontBody,
@@ -101,11 +104,15 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
           style={{
             margin: "0 0 1rem",
             fontFamily: t.fontDisplay,
-            color: t.yellow,
+            color: t.text,
           }}
         >
-          Merge de rama
+          ✨ Unificar ramas
         </h3>
+        <p style={{ margin: "0 0 1rem", fontSize: "0.8rem", color: t.textMuted }}>
+          Se une sobre la rama actual:{" "}
+          <strong style={{ color: t.accent }}>{currentBranch ?? "…"}</strong>
+        </p>
 
         <label style={{ display: "grid", gap: "0.4rem", marginBottom: "1rem" }}>
           <span style={{ fontSize: "0.75rem", color: t.textMuted }}>
@@ -120,6 +127,7 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
               background: t.bg,
               color: t.text,
               border: `1px solid ${t.lineSoft}`,
+              borderRadius: "8px",
             }}
           >
             <option value="">Elegir…</option>
@@ -144,6 +152,7 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
               padding: "0.75rem",
               background: t.bg,
               border: `1px solid ${result.success ? t.ok : t.danger}`,
+              borderRadius: "8px",
             }}
           >
             <p style={{ margin: 0 }}>{result.message}</p>
@@ -175,7 +184,7 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
             type="button"
             disabled={busy || !source}
             onClick={() => void doMerge()}
-            style={btnYellow}
+            style={btnAccent}
           >
             Merge
           </button>
@@ -185,10 +194,11 @@ export function MergeDialog({ open, onClose }: MergeDialogProps) {
   );
 }
 
-const btnYellow: CSSProperties = {
+const btnAccent: CSSProperties = {
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  borderRadius: "8px",
+  background: t.accentDeep,
+  color: "#fff",
   fontWeight: 700,
   padding: "0.5rem 0.9rem",
   cursor: "pointer",
@@ -196,6 +206,7 @@ const btnYellow: CSSProperties = {
 
 const btnGhost: CSSProperties = {
   border: `1px solid ${t.lineSoft}`,
+  borderRadius: "8px",
   background: "transparent",
   color: t.text,
   padding: "0.5rem 0.9rem",
@@ -204,8 +215,9 @@ const btnGhost: CSSProperties = {
 
 const btnDanger: CSSProperties = {
   border: "none",
+  borderRadius: "8px",
   background: t.danger,
-  color: "#0a0a0a",
+  color: "#fff",
   fontWeight: 700,
   padding: "0.5rem 0.9rem",
   cursor: "pointer",

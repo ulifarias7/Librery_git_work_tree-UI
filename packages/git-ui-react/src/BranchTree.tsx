@@ -79,8 +79,8 @@ function TreeItem({
         style={{
           ...itemBtn,
           paddingLeft: `${0.55 + depth * 0.85}rem`,
-          background: selected ? t.yellowSoft : "transparent",
-          borderLeft: selected ? `3px solid ${t.yellow}` : "3px solid transparent",
+          background: selected ? t.accentSoft : "transparent",
+          borderLeft: selected ? `3px solid ${t.accent}` : "3px solid transparent",
           color: isBranch ? t.text : t.textMuted,
           cursor: isBranch ? "pointer" : "default",
           fontWeight: isBranch ? 600 : 500,
@@ -92,7 +92,7 @@ function TreeItem({
             height: 8,
             borderRadius: "50%",
             flexShrink: 0,
-            background: current ? t.yellow : isBranch ? "#555" : "transparent",
+            background: current ? t.accent : isBranch ? "#555" : "transparent",
             border: isBranch ? "none" : `1px solid ${t.lineSoft}`,
           }}
           aria-hidden
@@ -105,7 +105,7 @@ function TreeItem({
           <code
             style={{
               fontSize: "0.65rem",
-              color: t.yellow,
+              color: t.accent,
               marginLeft: "auto",
               flexShrink: 0,
             }}
@@ -155,7 +155,7 @@ export function BranchTree({
       <p style={hint}>
         {selectedBranch ? (
           <>
-            Commits de <strong style={{ color: t.yellow }}>{selectedBranch}</strong>
+            Commits de <strong style={{ color: t.accent }}>{selectedBranch}</strong>
           </>
         ) : (
           "Clic en una rama → sus commits"
@@ -197,14 +197,14 @@ const title: CSSProperties = {
   fontSize: "0.68rem",
   letterSpacing: "0.1em",
   textTransform: "uppercase",
-  color: t.yellow,
+  color: t.accent,
   fontWeight: 700,
 };
 
 const allBtn: CSSProperties = {
   border: `1px solid ${t.line}`,
   background: "transparent",
-  color: t.yellow,
+  color: t.accent,
   fontSize: "0.68rem",
   padding: "0.2rem 0.4rem",
   cursor: "pointer",

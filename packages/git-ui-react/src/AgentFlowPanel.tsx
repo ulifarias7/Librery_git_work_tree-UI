@@ -150,7 +150,7 @@ const label: CSSProperties = {
   fontSize: "0.65rem",
   letterSpacing: "0.1em",
   textTransform: "uppercase",
-  color: t.yellow,
+  color: t.accent,
   fontWeight: 700,
   marginBottom: "0.4rem",
 };
@@ -165,8 +165,8 @@ const row: CSSProperties = {
 function chip(done: boolean): CSSProperties {
   return {
     border: "none",
-    background: done ? t.bgHover : t.yellow,
-    color: done ? t.ok : "#0a0a0a",
+    background: done ? t.bgHover : t.accent,
+    color: done ? t.ok : "#fff",
     fontWeight: 700,
     fontSize: "0.72rem",
     padding: "0.3rem 0.55rem",
@@ -176,8 +176,8 @@ function chip(done: boolean): CSSProperties {
 
 const primary: CSSProperties = {
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  background: t.accent,
+  color: "#fff",
   fontWeight: 700,
   fontSize: "0.72rem",
   padding: "0.3rem 0.55rem",
@@ -187,7 +187,7 @@ const primary: CSSProperties = {
 const ghost: CSSProperties = {
   border: `1px solid ${t.line}`,
   background: "transparent",
-  color: t.yellow,
+  color: t.accent,
   fontWeight: 600,
   fontSize: "0.72rem",
   padding: "0.28rem 0.5rem",

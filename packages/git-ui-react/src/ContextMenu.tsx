@@ -47,7 +47,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
         padding: "1rem",
         background: t.bgElevated,
         border: `1px solid ${t.line}`,
-        borderLeft: `3px solid ${t.yellow}`,
+        borderLeft: `3px solid ${t.accent}`,
         fontFamily: t.fontBody,
         color: t.text,
       }}
@@ -68,7 +68,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
               fontSize: "0.68rem",
               letterSpacing: "0.12em",
               textTransform: "uppercase",
-              color: t.yellow,
+              color: t.accent,
               fontWeight: 700,
             }}
           >
@@ -111,7 +111,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                   service.createBranch(branchName.trim(), commit.hash)
                 )
               }
-              style={btnYellow}
+              style={btnAccent}
             >
               Crear
             </button>
@@ -145,7 +145,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                   type="button"
                   disabled={busy}
                   onClick={() => void run(() => service.checkout(ref))}
-                  style={btnYellow}
+                  style={btnAccent}
                 >
                   → {ref}
                 </button>
@@ -186,7 +186,7 @@ export function ContextMenu({ commit, branches, onClose }: ContextMenuProps) {
                   }
                 })
               }
-              style={btnYellow}
+              style={btnAccent}
             >
               Merge
             </button>
@@ -202,7 +202,7 @@ const labelStyle: CSSProperties = {
   fontWeight: 700,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
-  color: t.yellow,
+  color: t.accent,
 };
 
 const inputStyle: CSSProperties = {
@@ -213,11 +213,11 @@ const inputStyle: CSSProperties = {
   color: t.text,
 };
 
-const btnYellow: CSSProperties = {
+const btnAccent: CSSProperties = {
   padding: "0.5rem 0.85rem",
   border: "none",
-  background: t.yellow,
-  color: "#0a0a0a",
+  background: t.accent,
+  color: "#fff",
   fontWeight: 700,
   cursor: "pointer",
 };
@@ -226,8 +226,8 @@ const btnPrimary: CSSProperties = {
   padding: "0.55rem 0.85rem",
   border: "none",
   background: t.bgHover,
-  color: t.yellow,
-  borderBottom: `2px solid ${t.yellow}`,
+  color: t.accent,
+  borderBottom: `2px solid ${t.accent}`,
   fontWeight: 600,
   cursor: "pointer",
   textAlign: "left",

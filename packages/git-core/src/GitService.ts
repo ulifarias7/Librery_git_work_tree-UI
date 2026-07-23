@@ -47,6 +47,16 @@ function normalizePath(p: string): string {
   return normalize(resolve(p)).replace(/\\/g, "/").toLowerCase();
 }
 
+/** Parsea "[ahead 3, behind 1]" / "[ahead 2]" / "[gone]" / "" del upstream:track. */
+function parseTrack(track: string): { ahead?: number; behind?: number } {
+  const aheadMatch = track.match(/ahead (\d+)/);
+  const behindMatch = track.match(/behind (\d+)/);
+  return {
+    ahead: aheadMatch ? Number(aheadMatch[1]) : undefined,
+    behind: behindMatch ? Number(behindMatch[1]) : undefined,
+  };
+}
+
 export class GitService implements IGitService {
   private git: SimpleGit;
 
@@ -64,15 +74,38 @@ export class GitService implements IGitService {
   }
 
   async listBranches(): Promise<Branch[]> {
-    const summary = await this.git.branch();
-    const current = summary.current;
-    return summary.all
-      .filter((name) => !name.startsWith("remotes/"))
-      .map((name) => ({
-        name,
-        current: name === current,
-        commit: summary.branches[name]?.commit ?? "",
-      }));
+    const format =
+      "%(refname:short)%00%(objectname:short)%00%(HEAD)%00%(upstream:short)%00%(upstream:track)";
+
+    const parse = (raw: string, isRemote: boolean): Branch[] =>
+      raw
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const [name, commit, headMarker, upstream, track] = line.split("\0");
+          const { ahead, behind } = parseTrack(track ?? "");
+          return {
+            name,
+            commit,
+            current: headMarker === "*",
+            isRemote,
+            upstream: upstream || undefined,
+            ahead,
+            behind,
+          };
+        });
+
+    const [localRaw, remoteRaw] = await Promise.all([
+      this.git.raw(["for-each-ref", `--format=${format}`, "refs/heads"]),
+      this.git.raw(["for-each-ref", `--format=${format}`, "refs/remotes"]),
+    ]);
+
+    const local = parse(localRaw, false);
+    const remote = parse(remoteRaw, true).filter(
+      (b) => !b.name.endsWith("/HEAD")
+    );
+
+    return [...local, ...remote];
   }
 
   async getWorkingTree(): Promise<TrackedFile[]> {
@@ -214,6 +247,22 @@ export class GitService implements IGitService {
     return parts.join("\n\n");
   }
 
+  async getBranchDiff(base: string, compare: string): Promise<string> {
+    validateBranchName(base);
+    validateBranchName(compare);
+    const diff = await this.git.diff([`${base}...${compare}`]);
+    return diff.trim() ? diff : "(sin diferencias)";
+  }
+
+  async setLocalIdentity(name: string, email: string): Promise<void> {
+    // Config por-worktree (no compartida): necesita habilitar la extensión una vez.
+    // Sin esto, `git config user.name` escribiría al config compartido del repo y
+    // "pisaría" la identidad de otros worktrees/agentes.
+    await this.git.raw(["config", "extensions.worktreeConfig", "true"]);
+    await this.git.raw(["config", "--worktree", "user.name", name]);
+    await this.git.raw(["config", "--worktree", "user.email", email]);
+  }
+
   async getConflicts(): Promise<string[]> {
     const status = await this.git.status();
     return status.conflicted;
@@ -268,12 +317,13 @@ export class GitService implements IGitService {
   async addWorktree(
     worktreePath: string,
     branch: string,
-    options?: { createBranch?: boolean; baseRef?: string }
+    options?: { createBranch?: boolean; baseRef?: string; detach?: boolean }
   ): Promise<void> {
     validateWorktreePath(worktreePath);
     validateBranchName(branch);
 
     const args = ["worktree", "add"];
+    if (options?.detach) args.push("--detach");
     if (options?.createBranch) {
       args.push("-b", branch, worktreePath);
       if (options.baseRef) args.push(options.baseRef);
